@@ -968,7 +968,7 @@ const card=document.getElementById('heroCard');
 const canvas=document.getElementById('heroCanvas');
 const badge=document.getElementById('modelBadge');
 let renderer=null,scene=null,camera=null,group=null,mixer=null,current=null,clock=null,shown=false;
-let mouseX=0,mouseY=0,rotX=0,rotY=0;
+let mouseX=0,mouseY=0,rotX=0,rotY=0,baseRy=0;
 const cache=new Map();
 const MAX_CACHE=5;
 
@@ -1057,16 +1057,34 @@ async function show(url){
     const box2=new THREE.Box3().setFromObject(obj);
     const c2=box2.getCenter(new THREE.Vector3());
     obj.position.set(-c2.x,-box2.min.y,-c2.z);
-    // камера по размеру модели: вся фигура в кадре
-    const sRad=sphere.radius*obj.scale.x;
-    const midY=(box2.max.y+box2.min.y)/2;
-    const dist=(sRad/Math.tan(camera.fov*Math.PI/360))*1.12;
-    camera.position.set(0,midY,dist);
-    camera.lookAt(0,midY,0);
     group.add(obj);
     current=obj;
     mixer=new THREE.AnimationMixer(obj);
     if(gltf.animations&&gltf.animations.length)mixer.clipAction(gltf.animations[0]).play();
+    mixer.update(0.02);
+    group.updateMatrixWorld(true);
+    // авто-разворот лицом к камере: берём направление "лица" из корневой кости
+    let faceBone=null;
+    obj.traverse(o=>{if(!faceBone&&o.isBone&&/head|hips|pelvis|root/i.test(o.name))faceBone=o});
+    baseRy=0;
+    if(faceBone){
+      const fwd=new THREE.Vector3(0,0,1).applyQuaternion(faceBone.getWorldQuaternion(new THREE.Quaternion()));
+      baseRy=-Math.atan2(fwd.x,fwd.z);
+    }
+    // центрирование по реальной позе (кости), а не по bind-позе
+    const bb=new THREE.Box3();
+    const v=new THREE.Vector3();
+    obj.traverse(o=>{if(o.isBone){o.getWorldPosition(v);bb.expandByPoint(v)}});
+    if(!bb.isEmpty()){
+      const bc=bb.getCenter(new THREE.Vector3());
+      obj.position.x-=bc.x;
+      obj.position.z-=bc.z;
+      const cy=(bb.max.y+bb.min.y)/2;
+      const sRad=sphere.radius*obj.scale.x;
+      const dist=(sRad/Math.tan(camera.fov*Math.PI/360))*1.12;
+      camera.position.set(0,cy,dist);
+      camera.lookAt(0,cy,0);
+    }
     rotY=0;rotX=0;
     canvas.style.display='block';
     shown=true;
@@ -1086,10 +1104,10 @@ function loop(){
   // персонаж плавно поворачивается в сторону курсора
   rotY+=((mouseX*0.55)-rotY)*0.07;
   rotX+=((mouseY*0.1)-rotX)*0.07;
-  if(group){group.rotation.y=rotY;group.rotation.x=rotX}
+  if(group){group.rotation.y=baseRy+rotY;group.rotation.x=rotX}
   renderer.render(scene,camera);
 }
-window.HeroModel3D={show,_rot:()=>({rotY,rotX,mouseX,mouseY,shown})};
+window.HeroModel3D={show,_rot:()=>({rotY,rotX,mouseX,mouseY,baseRy,shown})};
 if(window.__pendingModel){const u=window.__pendingModel;window.__pendingModel=null;show(u)}
 </script>
 </body>
