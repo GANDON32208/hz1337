@@ -741,6 +741,7 @@ setTimeout(()=>{if(!window.HeroModel3D)document.getElementById('modelBadge').sty
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const card=document.getElementById('heroCard');
 const canvas=document.getElementById('heroCanvas');
@@ -814,6 +815,7 @@ function evictCache(keepUrl){
   }
 }
 const loader=new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
 let lastUrl=null;
 async function show(url){
   lastUrl=url;
@@ -844,6 +846,7 @@ async function show(url){
     canvas.style.display='block';
     shown=true;
   }catch(e){
+    console.warn('3D-модель не загрузилась:',url,e);
     canvas.style.display='none';
     shown=false;
   }finally{
