@@ -1017,6 +1017,47 @@ function disposeObj(root){
     }
   });
 }
+/* бокс по костям скелета — реальная поза */
+const _bv=new THREE.Vector3();
+function boneBox(obj){
+  const bb=new THREE.Box3();
+  obj.updateWorldMatrix(true,true);
+  obj.traverse(o=>{if(o.isBone){o.getWorldPosition(_bv);bb.expandByPoint(_bv)}});
+  return bb;
+}
+/* направление «лица» по рукам: вектор от левой руки к правой + up = взгляд */
+function calcFaceRy(obj){
+  let l=null,r=null;
+  obj.traverse(o=>{
+    if(!o.isBone)return;
+    const n=o.name.toLowerCase();
+    const part=/hand|arm|shoulder|elbow|clavicle/i.test(n);
+    if(!part)return;
+    const isL=/(^|[^a-z])l([^a-z]|$)|left/i.test(n);
+    const isR=/(^|[^a-z])r([^a-z]|$)|right/i.test(n);
+    if(isL&&!isR&&!l)l=o;
+    if(isR&&!isL&&!r)r=o;
+  });
+  if(l&&r){
+    const lp=l.getWorldPosition(new THREE.Vector3());
+    const rp=r.getWorldPosition(new THREE.Vector3());
+    const right=new THREE.Vector3().subVectors(rp,lp);
+    right.y=0;
+    if(right.lengthSq()>1e-6){
+      right.normalize();
+      const f=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),right);
+      return -Math.atan2(f.x,f.z);
+    }
+  }
+  // запасной путь — локальный квартернион головы/таза
+  let faceBone=null;
+  obj.traverse(o=>{if(!faceBone&&o.isBone&&/head|hips|pelvis|root/i.test(o.name))faceBone=o});
+  if(faceBone){
+    const fwd=new THREE.Vector3(0,0,1).applyQuaternion(faceBone.getWorldQuaternion(new THREE.Quaternion()));
+    return -Math.atan2(fwd.x,fwd.z);
+  }
+  return 0;
+}
 function disposeCurrent(){
   if(!current)return;
   group.remove(current);
@@ -1062,19 +1103,11 @@ async function show(url){
     mixer=new THREE.AnimationMixer(obj);
     if(gltf.animations&&gltf.animations.length)mixer.clipAction(gltf.animations[0]).play();
     mixer.update(0.02);
+    group.rotation.set(0,0,0);
     group.updateMatrixWorld(true);
-    // авто-разворот лицом к камере: берём направление "лица" из корневой кости
-    let faceBone=null;
-    obj.traverse(o=>{if(!faceBone&&o.isBone&&/head|hips|pelvis|root/i.test(o.name))faceBone=o});
-    baseRy=0;
-    if(faceBone){
-      const fwd=new THREE.Vector3(0,0,1).applyQuaternion(faceBone.getWorldQuaternion(new THREE.Quaternion()));
-      baseRy=-Math.atan2(fwd.x,fwd.z);
-    }
+    baseRy=calcFaceRy(obj);
     // центрирование по реальной позе (кости), а не по bind-позе
-    const bb=new THREE.Box3();
-    const v=new THREE.Vector3();
-    obj.traverse(o=>{if(o.isBone){o.getWorldPosition(v);bb.expandByPoint(v)}});
+    const bb=boneBox(obj);
     if(!bb.isEmpty()){
       const bc=bb.getCenter(new THREE.Vector3());
       obj.position.x-=bc.x;
@@ -1101,6 +1134,15 @@ function loop(){
   if(document.hidden||!shown)return;
   const dt=Math.min(0.05,clock.getDelta());
   if(mixer)mixer.update(dt);
+  // удержание в центре по костям (анимация может уводить позу)
+  if(current){
+    const bb=boneBox(current);
+    if(!bb.isEmpty()){
+      const bc=bb.getCenter(new THREE.Vector3());
+      current.position.x+=(0-bc.x)*0.04;
+      current.position.z+=(0-bc.z)*0.04;
+    }
+  }
   // персонаж плавно поворачивается в сторону курсора
   rotY+=((mouseX*0.55)-rotY)*0.07;
   rotX+=((mouseY*0.1)-rotX)*0.07;
