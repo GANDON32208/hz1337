@@ -269,7 +269,7 @@
 
   <footer>
     Данные подтягиваются живьём с <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>
-    (иконки Valve / Deadlock API). Билды — самые популярные билды из игры, переключаются списком у заголовка; порядок скиллов и контрпики — по статистике последних матчей.
+    (иконки Valve / Deadlock API). Предметы и раскачка скиллов — из самого билда (переключается списком у заголовка); описания — на русском из локализации игры; контрпики — по статистике последних матчей.
     <br>Сайт: <a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> ·
     <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a>
   </footer>
@@ -352,7 +352,7 @@ async function init(){
       small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
       model:h.models&&h.models.hero_select}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  const items=await jget(API+'/v1/assets/items','items_v3');
+  const items=await jget(API+'/v1/assets/items?language=russian','items_ru_v1');
   ITEMS={}; ABILITIES={};
   for(const it of items){
     if(it.type==='ability'&&it.hero!=null){
@@ -601,7 +601,7 @@ async function selectHero(id,opts){
   hideTip();
 
   const [builds,order,counters]=await Promise.allSettled([loadBuilds(id),loadOrder(id),loadCounters(id)]);
-  if(order.status==='fulfilled')renderOrder(order.value);
+  if(order.status==='fulfilled')renderOrderStats(order.value);
   else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
   if(counters.status==='fulfilled')renderCounters(counters.value);
   if(builds.status==='fulfilled'&&builds.value.length){
@@ -671,6 +671,12 @@ function renderBuild(data){
     });
   };
   document.getElementById('listLoading').style.display='none';
+
+  // раскачка скиллов из этого билда (перекрывает статистическую)
+  const cc=b.details&&b.details.ability_order&&b.details.ability_order.currency_changes;
+  if(Array.isArray(cc)&&cc.length){
+    renderOrder(cc.map(s=>s.ability_id),'из билда · '+cc.length+' шагов прокачки');
+  }
 
   const list=document.getElementById('itemList');
   list.innerHTML='';
@@ -848,15 +854,12 @@ async function loadOrder(heroId){
   r.sort((a,b)=>b.matches-a.matches);
   return r[0];
 }
-function renderOrder(top){
-  currentOrder=top;
+/* ряд иконок прокачки: ids — последовательность скиллов */
+function renderOrder(ids,meta){
   const row=document.getElementById('skillRow');
   row.innerHTML='';
-  const total=top.matches;
-  const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
-  document.getElementById('orderMeta').textContent=
-    `по ${total.toLocaleString('ru-RU')} матчам · винрейт ${wr}%`;
-  top.abilities.forEach((id,i)=>{
+  document.getElementById('orderMeta').textContent=meta||'';
+  ids.forEach((id,i)=>{
     const ab=ABILITIES[id];
     if(!ab)return;
     const el=document.createElement('div');
@@ -868,6 +871,11 @@ function renderOrder(top){
     row.appendChild(el);
   });
   sweepLoaded();
+}
+function renderOrderStats(top){
+  const total=top.matches;
+  const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
+  renderOrder(top.abilities,`по ${total.toLocaleString('ru-RU')} матчам · винрейт ${wr}%`);
 }
 
 /* ---------- контрпики ---------- */
