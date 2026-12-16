@@ -66,6 +66,15 @@
   .hero-card img.main{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block;transform:scale(1.12);will-change:transform}
   .hero-card img.figure{position:absolute;right:-2%;bottom:0;height:114%;max-width:70%;object-fit:contain;object-position:bottom right;z-index:1;transition:opacity .4s;will-change:transform;
     -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26%);mask-image:linear-gradient(90deg,transparent 0,#000 26%)}
+  .hwr{margin-top:8px;font-size:13px;font-weight:800;display:inline-block;background:rgba(255,255,255,.16);padding:3px 12px;border-radius:999px}
+  .hwr.good{color:#8ce8a8} .hwr.bad{color:#ff9d8a} .hwr.mid{color:#fff}
+
+  /* винрейт по рангам */
+  .rchip{display:flex;align-items:center;gap:7px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:5px 10px 5px 6px}
+  .rchip img{width:26px;height:26px}
+  .rchip .rn{font-size:11px;font-weight:600;color:var(--muted)}
+  .rchip .rwr{font-size:11.5px;font-weight:800}
+  .rchip .rwr.good{color:var(--vitality)} .rchip .rwr.bad{color:var(--accent)} .rchip .rwr.mid{color:var(--ink)}
   .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;z-index:2;pointer-events:none}
   .hero-overlay h1{font-size:34px;letter-spacing:-.02em;line-height:1.05}
   .hero-overlay p{color:rgba(255,255,255,.75);font-size:14px;margin-top:4px;max-width:520px}
@@ -222,7 +231,12 @@
         <div class="hero-overlay">
           <h1 id="heroName">Загрузка…</h1>
           <p id="heroRole"></p>
+          <div class="hwr mid" id="heroWr" style="display:none"></div>
         </div>
+      </div>
+      <div class="skills" id="rankCard" style="display:none">
+        <div class="sec-title">Винрейт по рангам <small id="rankMeta"></small></div>
+        <div class="crow" id="rankRow"></div>
       </div>
       <div class="skills">
         <div class="sec-title">Порядок прокачки скиллов <small id="orderMeta"></small></div>
@@ -615,12 +629,15 @@ async function selectHero(id,opts){
   document.getElementById('dTxt').textContent='Здесь появится описание предмета из игры.';
   txtFades();
   document.getElementById('counterCard').style.display='none';
+  document.getElementById('rankCard').style.display='none';
+  document.getElementById('heroWr').style.display='none';
   hideTip();
 
   const [builds,order,counters]=await Promise.allSettled([loadBuilds(id),loadOrder(id),loadCounters(id)]);
   if(order.status==='fulfilled')renderOrderStats(order.value);
   else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
   if(counters.status==='fulfilled')renderCounters(counters.value);
+  renderHeroRanks(id);
   if(builds.status==='fulfilled'&&builds.value.length){
     heroBuilds=builds.value;
     renderBuildSwitcher();
@@ -974,6 +991,57 @@ async function loadCounters(heroId){
   if(best){counterCache[heroId]=best;return best}
   throw new Error('no data');
 }
+/* ---------- винрейт героя по рангам ---------- */
+const rankRowsCache={};
+function fmtMatches(m){
+  if(m>=1000000)return (m/1000000).toFixed(1)+'M';
+  if(m>=1000)return (m/1000).toFixed(1)+'k';
+  return String(m);
+}
+async function loadRankRows(){
+  if(rankRowsCache.rows)return rankRowsCache.rows;
+  const ranks=await jget(API+'/v1/assets/ranks','ranks_v1');
+  const tasks=ranks.map(rk=>{
+    const min=rk.tier*9, max=rk.tier===0?0:rk.tier*9+8;
+    return fetch(`${API}/v1/analytics/hero-stats?min_average_badge=${min}&max_average_badge=${max}&bucket=no_bucket&min_hero_matches=5`)
+      .then(r=>r.json())
+      .then(rows=>({rk,rows:Array.isArray(rows)?rows:[]}))
+      .catch(()=>({rk,rows:[]}));
+  });
+  const rows=await Promise.all(tasks);
+  rankRowsCache.rows=rows;
+  return rows;
+}
+function renderHeroRanks(heroId){
+  loadRankRows().then(data=>{
+    const row=document.getElementById('rankRow');
+    row.innerHTML='';
+    let any=false,totalM=0,totalW=0;
+    for(const {rk,rows} of data){
+      const s=(rows||[]).find(x=>x.hero_id===heroId);
+      if(!s||!s.matches)continue;
+      any=true;totalM+=s.matches;totalW+=s.wins;
+      const wr=Math.round(100*s.wins/s.matches);
+      const el=document.createElement('div');
+      el.className='rchip';
+      const cls=wr>50?'good':(wr<50?'bad':'mid');
+      el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей';
+      el.innerHTML=`<img loading="lazy" src="${rk.images.small_webp||rk.images.small}" alt="">
+        <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}">${wr}% · ${fmtMatches(s.matches)}</div></div>`;
+      row.appendChild(el);
+    }
+    document.getElementById('rankCard').style.display=any?'block':'none';
+    const hw=document.getElementById('heroWr');
+    if(any&&totalM>0){
+      const ovr=Math.round(100*totalW/totalM);
+      hw.textContent='Винрейт '+ovr+'% · '+fmtMatches(totalM)+' матчей';
+      hw.className='hwr '+(ovr>50?'good':(ovr<50?'bad':'mid'));
+      hw.style.display='inline-block';
+    }
+    sweepLoaded();
+  }).catch(()=>{});
+}
+
 function counterChip(x,cls){
   const h=HEROES.find(h=>h.id===x.id);
   if(!h)return null;
