@@ -945,7 +945,7 @@ async function loadCounters(heroId){
   }
   const list=[...agg.entries()]
     .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
-    .filter(x=>x.m>=3000&&HEROES.some(h=>h.id===x.id));
+    .filter(x=>x.m>=500&&HEROES.some(h=>h.id===x.id));
   list.sort((a,b)=>a.wr-b.wr);
   return {hard:list.slice(0,5),easy:list.slice(-5).reverse()};
 }
