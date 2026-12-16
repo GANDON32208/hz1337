@@ -478,6 +478,8 @@ async function selectHero(id,opts){
   document.getElementById('buildMeta').textContent='';
   document.getElementById('bswitch').innerHTML='';
   document.getElementById('copyIdBtn').textContent='Скопировать ID билда';
+  clearTimeout(swapTimer);swapTimer=null;pending=null;
+  document.getElementById('dContent').classList.remove('swap');
   document.getElementById('dImg').style.visibility='hidden';
   document.getElementById('dName').textContent='Наведись на предмет';
   document.getElementById('dSub').innerHTML='';
@@ -582,32 +584,34 @@ function renderBuild(data){
   list.classList.remove('swap-in');void list.offsetWidth;list.classList.add('swap-in');
   sweepLoaded();
 }
-let swapToken=0;
+let swapTimer=null,pending=null;
+function applyItem(it){
+  const t=tagFor(it);
+  document.getElementById('dImg').src=it.img||'';
+  document.getElementById('dImg').style.visibility='visible';
+  document.getElementById('dName').textContent=it.name;
+  document.getElementById('dSub').innerHTML=
+    (t.slot?`<span class="tag ${it.slot}">${t.slot}</span>`:'')+
+    (t.tier?`<span class="tag t">${t.tier}</span>`:'')+
+    (t.cost?`<span>${t.cost}</span>`:'');
+  const txt=document.getElementById('dTxt');
+  txt.textContent=it.desc||'Описание недоступно.';
+  txt.title=it.desc||''; // полный текст при долгом наведении
+}
 function showItem(it,row){
   document.querySelectorAll('.item.sel').forEach(x=>x.classList.remove('sel'));
   row.classList.add('sel');
-  const t=tagFor(it);
+  pending=it; // применится самый свежий предмет
+  if(swapTimer)return;
   const box=document.getElementById('dContent');
-  const apply=()=>{
-    document.getElementById('dImg').src=it.img||'';
-    document.getElementById('dImg').style.visibility='visible';
-    document.getElementById('dName').textContent=it.name;
-    document.getElementById('dSub').innerHTML=
-      (t.slot?`<span class="tag ${it.slot}">${t.slot}</span>`:'')+
-      (t.tier?`<span class="tag t">${t.tier}</span>`:'')+
-      (t.cost?`<span>${t.cost}</span>`:'');
-    const txt=document.getElementById('dTxt');
-    txt.textContent=it.desc||'Описание недоступно.';
-    txt.title=it.desc||''; // полный текст при долгом наведении
-  };
-  const token=++swapToken;
-  if(box.classList.contains('swap')){apply();return}
-  box.classList.add('swap');
-  setTimeout(()=>{
-    if(token!==swapToken)return;
-    apply();
+  const wasVisible=!box.classList.contains('swap');
+  if(wasVisible)box.classList.add('swap');
+  swapTimer=setTimeout(()=>{
+    swapTimer=null;
+    const it2=pending;pending=null;
+    if(it2)applyItem(it2);
     box.classList.remove('swap');
-  },170);
+  },wasVisible?170:0);
 }
 
 /* ---------- порядок прокачки скиллов ---------- */
