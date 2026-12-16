@@ -277,6 +277,35 @@
 
 <script>
 const API='https://api.deadlock-api.com';
+
+/* предметы: имена — английские, описания — русские (лёгкий кеш) */
+async function loadItems(){
+  const c=cacheGet('items_slim_v2');
+  if(c)return c;
+  const [en,ru]=await Promise.all([
+    fetch(API+'/v1/assets/items?language=english').then(r=>r.json()),
+    fetch(API+'/v1/assets/items?language=russian').then(r=>r.json())
+  ]);
+  const ruMap=new Map(ru.map(x=>[x.id,x]));
+  const out={items:{},abilities:{}};
+  for(const it of en){
+    const ruIt=ruMap.get(it.id);
+    const ruDesc=cleanDesc(ruIt&&ruIt.description&&(ruIt.description.desc||ruIt.description)||'');
+    if(it.type==='ability'&&it.hero!=null){
+      out.abilities[it.id]={name:(ruIt&&ruIt.name)||it.name,img:it.image_webp||it.image,
+        desc:ruDesc||cleanDesc(it.description&&it.description.desc||''),
+        cd:it.properties&&it.properties.AbilityCooldown?it.properties.AbilityCooldown.value:null,
+        dur:it.properties&&it.properties.AbilityDuration?it.properties.AbilityDuration.value:null};
+    }else if(it.type==='upgrade'){
+      out.items[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
+        slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
+        desc:ruDesc||autoDesc(ruIt||it)};
+    }
+  }
+  cacheSet('items_slim_v2',out);
+  return out;
+}
+
 const CACHE_TTL=12*60*60*1000;
 let ITEMS=null, ABILITIES=null, HEROES=null;
 let currentHero=null, currentBuild=null, currentOrder=[];
@@ -352,20 +381,8 @@ async function init(){
       small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
       model:h.models&&h.models.hero_select}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  const items=await jget(API+'/v1/assets/items?language=russian','items_ru_v1');
-  ITEMS={}; ABILITIES={};
-  for(const it of items){
-    if(it.type==='ability'&&it.hero!=null){
-      ABILITIES[it.id]={name:it.name,img:it.image_webp||it.image,
-        desc:cleanDesc(it.description&&it.description.desc||it.description||''),
-        cd:it.properties&&it.properties.AbilityCooldown?it.properties.AbilityCooldown.value:null,
-        dur:it.properties&&it.properties.AbilityDuration?it.properties.AbilityDuration.value:null};
-    }else if(it.type==='upgrade'){
-      ITEMS[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
-        slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
-        desc:cleanDesc(it.description&&it.description.desc||it.description||'')||autoDesc(it)};
-    }
-  }
+  const slim=await loadItems();
+  ITEMS=slim.items; ABILITIES=slim.abilities;
   renderStrip();
   const byHash=hashHero();
   const first=HEROES.find(h=>h.id===byHash)||HEROES[0];
@@ -875,7 +892,7 @@ function renderOrder(ids,meta){
 function renderOrderStats(top){
   const total=top.matches;
   const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
-  renderOrder(top.abilities,`по ${total.toLocaleString('ru-RU')} матчам · винрейт ${wr}%`);
+  renderOrder(top.abilities,`полная раскачка по статистике матчей · винрейт ${wr}%`);
 }
 
 /* ---------- контрпики ---------- */
