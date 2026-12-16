@@ -435,6 +435,7 @@ async function init(){
   HEROES=raw.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
     .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
+      card:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
       bg:h.images&&(h.images.background_image_webp||h.images.background_image),
       small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
       model:h.models&&h.models.hero_select}))
@@ -626,7 +627,7 @@ function renderStrip(){
   for(const h of HEROES){
     const el=document.createElement('div');
     el.className='hero-chip';el.dataset.id=h.id;
-    el.innerHTML=`<img loading="lazy" draggable="false" src="${h.small}" alt="${h.name}"><div class="n">${h.name}</div>`;
+    el.innerHTML=`<img loading="lazy" draggable="false" src="${h.card||h.small}" alt="${h.name}"><div class="n">${h.name}</div>`;
     el.addEventListener('click',()=>selectHero(h.id,{scroll:true}));
     strip.appendChild(el);
   }
@@ -1118,7 +1119,7 @@ function counterChip(x,cls){
   const el=document.createElement('div');
   el.className='cchip '+cls;
   el.title='Открыть билд: '+h.name;
-  el.innerHTML=`<img loading="lazy" src="${h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
+  el.innerHTML=`<img loading="lazy" src="${h.card||h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
   el.onclick=()=>selectHero(x.id,{scroll:true});
   return el;
 }
