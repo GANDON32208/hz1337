@@ -38,19 +38,23 @@
   .hero-filter:focus{border-color:var(--ink)}
   .hero-filter::placeholder{color:var(--muted)}
 
-  /* hero strip (carousel) */
-  .strip-wrap{position:relative;margin-top:6px}
-  .strip{display:flex;gap:10px;overflow-x:auto;scroll-behavior:smooth;padding:6px 2px 14px;scrollbar-width:none}
+  /* hero slider (Apple-style) */
+  .strip-wrap{position:relative;margin-top:10px}
+  .strip-fade{position:absolute;top:0;bottom:0;width:70px;z-index:1;pointer-events:none}
+  .strip-fade.l{left:0;background:linear-gradient(90deg,var(--bg),transparent)}
+  .strip-fade.r{right:0;background:linear-gradient(270deg,var(--bg),transparent)}
+  .strip{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px calc(50% - 70px) 20px;scrollbar-width:none;cursor:grab}
   .strip::-webkit-scrollbar{display:none}
-  .hero-chip{flex:0 0 auto;width:86px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;cursor:pointer;transition:.18s;border-width:1px}
-  .hero-chip img{width:100%;height:64px;object-fit:cover;object-position:top;border-radius:8px;display:block}
-  .hero-chip .n{font-size:11px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hero-chip:hover{transform:translateY(-2px);border-color:#c9c9c6}
-  .hero-chip.active{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-  .strip-arrow{position:absolute;top:34px;z-index:2;width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .strip.dragging{cursor:grabbing;scroll-snap-type:none}
+  .hero-chip{scroll-snap-align:center;flex:0 0 auto;width:140px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 10px 8px;text-align:center;cursor:pointer;transform:scale(.9);opacity:.55;transition:transform .35s cubic-bezier(.22,.61,.36,1),opacity .35s,border-color .2s,box-shadow .35s;user-select:none;-webkit-user-select:none}
+  .hero-chip img{width:100%;height:104px;object-fit:cover;object-position:top;border-radius:11px;display:block;pointer-events:none}
+  .hero-chip .n{font-size:12.5px;font-weight:600;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-chip:hover{border-color:#c9c9c6}
+  .hero-chip.active{transform:scale(1);opacity:1;border-color:var(--ink);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  .strip-arrow{position:absolute;top:calc(50% - 17px);z-index:2;width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.12)}
   .strip-arrow:hover{border-color:#c9c9c6}
-  .strip-arrow.l{left:-8px}
-  .strip-arrow.r{right:-8px}
+  .strip-arrow.l{left:6px}
+  .strip-arrow.r{right:6px}
 
   /* main layout */
   .layout{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;margin-top:18px;align-items:start}
@@ -91,9 +95,10 @@
   .cta.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
 
   /* build switcher */
-  .bswitch{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding-bottom:2px;scrollbar-width:none}
+  .bswitch{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding:6px calc(50% - 110px) 2px;scrollbar-width:none;scroll-snap-type:x mandatory;cursor:grab;user-select:none;-webkit-user-select:none}
   .bswitch::-webkit-scrollbar{display:none}
-  .bswitch button{flex:0 0 auto;max-width:230px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.15s}
+  .bswitch.dragging{cursor:grabbing;scroll-snap-type:none}
+  .bswitch button{scroll-snap-align:center;flex:0 0 auto;max-width:220px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.2s}
   .bswitch button:hover{color:var(--ink);border-color:#c9c9c6}
   .bswitch button.active{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
 
@@ -159,9 +164,11 @@
   </div>
 
   <div class="strip-wrap">
+    <div class="strip-fade l"></div>
     <button class="strip-arrow l" id="stripL" aria-label="назад">←</button>
     <div class="strip" id="strip"></div>
     <button class="strip-arrow r" id="stripR" aria-label="вперёд">→</button>
+    <div class="strip-fade r"></div>
   </div>
 
   <div class="layout">
@@ -311,9 +318,93 @@ async function init(){
     }
   }
   renderStrip();
+  makeDragScroller(document.getElementById('bswitch'));
   const byHash=hashHero();
   const first=HEROES.find(h=>h.id===byHash)||HEROES[0];
-  selectHero(first.id,false);
+  // мгновенно центрируем выбранного героя без анимации
+  const chip0=document.querySelector(`.hero-chip[data-id="${first.id}"]`);
+  if(chip0)document.getElementById('strip').scrollLeft=centerScrollFor(document.getElementById('strip'),chip0);
+  selectHero(first.id,{});
+}
+
+/* ---------- Apple-style слайдер ---------- */
+let suppressScroll=false,suppressTimer=null;
+function centerScrollFor(strip,el){
+  return el.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;
+}
+function nearestChipEl(strip){
+  const target=strip.scrollLeft+strip.clientWidth/2;
+  let best=null,bd=1e9;
+  for(const ch of strip.children){
+    const c=ch.offsetLeft+ch.offsetWidth/2;
+    const d=Math.abs(c-target);
+    if(d<bd){bd=d;best=ch}
+  }
+  return best;
+}
+/* перетаскивание мышью с инерцией (на тач — нативный скролл со snap) */
+function makeDragScroller(strip){
+  let down=false,startX=0,startL=0,vel=0,lastX=0,lastT=0,moved=false;
+  strip.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse')return;
+    down=true;moved=false;startX=e.clientX;startL=strip.scrollLeft;
+    lastX=e.clientX;lastT=performance.now();vel=0;
+    strip.classList.add('dragging');
+  });
+  window.addEventListener('pointermove',e=>{
+    if(!down)return;
+    const dx=e.clientX-startX;
+    if(Math.abs(dx)>4)moved=true;
+    strip.scrollLeft=startL-dx;
+    const now=performance.now(),dt=now-lastT;
+    if(dt>0)vel=(e.clientX-lastX)/dt;
+    lastX=e.clientX;lastT=now;
+  });
+  window.addEventListener('pointerup',()=>{
+    if(!down)return;
+    down=false;
+    const settle=()=>{
+      const target=nearestChipEl(strip);
+      strip.scrollTo({left:centerScrollFor(strip,target),behavior:'smooth'});
+    };
+    let v=-vel*16;
+    if(Math.abs(v)>3){
+      (function fling(){
+        v*=0.94;
+        if(Math.abs(v)<1.2){settle();return}
+        strip.scrollLeft+=v;
+        requestAnimationFrame(fling);
+      })();
+    }else settle();
+  });
+  strip.addEventListener('click',e=>{
+    if(moved){e.stopPropagation();e.preventDefault();moved=false}
+  },true);
+  strip.addEventListener('scrollend',()=>strip.classList.remove('dragging'));
+}
+function onStripScroll(){
+  if(suppressScroll)return;
+  requestAnimationFrame(()=>{
+    if(suppressScroll)return;
+    const chip=nearestChipEl(document.getElementById('strip'));
+    if(!chip)return;
+    const id=+chip.dataset.id;
+    if(id!==currentHero)selectHero(id,{});
+  });
+}
+function centerChipSmooth(chip){
+  const strip=document.getElementById('strip');
+  suppressScroll=true;
+  clearTimeout(suppressTimer);
+  suppressTimer=setTimeout(()=>suppressScroll=false,1100);
+  strip.scrollTo({left:centerScrollFor(strip,chip),behavior:'smooth'});
+}
+function stepHero(dir){
+  const strip=document.getElementById('strip');
+  const chips=[...strip.querySelectorAll('.hero-chip')];
+  const idx=chips.findIndex(c=>+c.dataset.id===currentHero);
+  const next=chips[Math.min(chips.length-1,Math.max(0,idx+dir))];
+  if(next)selectHero(+next.dataset.id,{scroll:true});
 }
 
 /* ---------- карусель героев ---------- */
@@ -323,13 +414,16 @@ function renderStrip(){
   for(const h of HEROES){
     const el=document.createElement('div');
     el.className='hero-chip';el.dataset.id=h.id;
-    el.innerHTML=`<img loading="lazy" src="${h.small}" alt="${h.name}"><div class="n">${h.name}</div>`;
-    el.onclick=()=>selectHero(h.id,true);
+    el.innerHTML=`<img loading="lazy" draggable="false" src="${h.small}" alt="${h.name}"><div class="n">${h.name}</div>`;
+    el.addEventListener('click',()=>selectHero(h.id,{scroll:true}));
     strip.appendChild(el);
   }
+  makeDragScroller(strip);
+  strip.addEventListener('scroll',onStripScroll,{passive:true});
+  strip.addEventListener('scrollend',()=>suppressScroll=false);
+  document.getElementById('stripL').onclick=()=>stepHero(-1);
+  document.getElementById('stripR').onclick=()=>stepHero(1);
   sweepLoaded();
-  document.getElementById('stripL').onclick=()=>strip.scrollBy({left:-420,behavior:'smooth'});
-  document.getElementById('stripR').onclick=()=>strip.scrollBy({left:420,behavior:'smooth'});
 }
 function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:null}
 
@@ -347,13 +441,13 @@ function filterHeroes(q){
 }
 
 /* ---------- выбор героя ---------- */
-async function selectHero(id,pushHash){
+async function selectHero(id,opts){
   if(currentHero===id)return;
   currentHero=id;
-  if(pushHash!==false)history.replaceState(null,'','#hero='+id);
+  history.replaceState(null,'','#hero='+id);
   document.querySelectorAll('.hero-chip').forEach(c=>c.classList.toggle('active',+c.dataset.id===id));
   const chip=document.querySelector(`.hero-chip[data-id="${id}"]`);
-  if(chip)chip.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+  if(chip&&opts&&opts.scroll)centerChipSmooth(chip);
 
   const h=HEROES.find(x=>x.id===id);
   document.getElementById('heroImg').src=h.bg||h.img||'';
@@ -399,7 +493,7 @@ function renderBuildSwitcher(){
     btn.type='button';
     btn.textContent=b.hero_build.name.trim();
     btn.title=b.hero_build.name;
-    btn.onclick=()=>renderBuild(b);
+    btn.addEventListener('click',()=>renderBuild(b));
     sw.appendChild(btn);
   });
 }
@@ -411,6 +505,10 @@ function renderBuild(data){
   if(!data){document.getElementById('listLoading').innerHTML='<span class="err">Билд не найден.</span>';return}
   currentBuild=data;
   markBuild(data);
+  // плавно центрируем активный билд в переключателе
+  const swEl=document.getElementById('bswitch');
+  const activeB=[...swEl.children].find(x=>x.classList.contains('active'));
+  if(activeB)swEl.scrollTo({left:centerScrollFor(swEl,activeB),behavior:'smooth'});
   const b=data.hero_build;
   document.getElementById('buildName').textContent=b.name.length>60?b.name.slice(0,60)+'…':b.name;
   const up=new Date((b.last_updated_timestamp||0)*1000);
@@ -529,7 +627,7 @@ function counterChip(x,cls){
   el.className='cchip '+cls;
   el.title='Открыть билд: '+h.name;
   el.innerHTML=`<img loading="lazy" src="${h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${(x.m/1000).toFixed(0)}k матчей</div></div>`;
-  el.onclick=()=>selectHero(x.id,true);
+  el.onclick=()=>selectHero(x.id,{scroll:true});
   return el;
 }
 function renderCounters({hard,easy}){
@@ -575,7 +673,7 @@ document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classL
 
 document.getElementById('heroFilter').addEventListener('input',e=>filterHeroes(e.target.value));
 document.getElementById('heroFilter').addEventListener('keydown',e=>{
-  if(e.key==='Enter'){const f=filterHeroes(e.target.value);if(f)selectHero(f.id,true);e.target.blur()}
+  if(e.key==='Enter'){const f=filterHeroes(e.target.value);if(f)selectHero(f.id,{scroll:true});e.target.blur()}
 });
 
 init().catch(e=>{
