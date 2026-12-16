@@ -1149,10 +1149,10 @@ function loop(){
     const bb=boneBox(current);
     if(!bb.isEmpty()){
       const bc=bb.getCenter(new THREE.Vector3());
-      // модель всегда в центре кадра (анимация с root motion её таскает)
-      current.position.x+=(0-bc.x)*0.05;
-      current.position.y+=(camY-bc.y)*0.05;
-      current.position.z+=(0-bc.z)*0.05;
+      // жёсткая привязка: центр позы всегда точно в центре кадра (root motion не утащит)
+      current.position.x-=bc.x;
+      current.position.y+=camY-bc.y;
+      current.position.z-=bc.z;
       // камера плавно отъезжает/наезжает под размер позы — не даёт вылететь за края
       const poseR=bb.getSize(new THREE.Vector3()).length()/2;
       const targetDist=(Math.max(2.2,poseR*1.02)/Math.tan(camera.fov*Math.PI/360))*1.15;
