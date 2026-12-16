@@ -1,51 +1,370 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>hz1337</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #0d1117;
-      color: #e6edf3;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    .card {
-      text-align: center;
-      padding: 3rem 2rem;
-    }
-    h1 {
-      font-size: 3rem;
-      background: linear-gradient(135deg, #58a6ff, #bc8cff);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      margin-bottom: 0.5rem;
-    }
-    p { color: #8b949e; margin-bottom: 2rem; }
-    a.btn {
-      display: inline-block;
-      padding: 0.75rem 1.5rem;
-      border: 1px solid #30363d;
-      border-radius: 8px;
-      color: #e6edf3;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
-    a.btn:hover { background: #21262d; }
-    code { color: #79c0ff; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>hz1337 — Deadlock: актуальные билды героев</title>
+<meta name="description" content="Deadlock: актуальные билды героев — предметы, порядок прокачки скиллов, описание каждого предмета.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+<style>
+  :root{
+    --bg:#f4f4f3; --card:#ffffff; --ink:#111111; --muted:#6b6b6b; --line:#e4e4e2;
+    --accent:#e8400d; --weapon:#e05c4a; --vitality:#5cb87a; --spirit:#a06ee0;
+    --radius:14px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+
+  /* header */
+  header{padding:22px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .logo{font-weight:800;font-size:20px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+  .logo .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  .logo span{color:var(--muted);font-weight:500}
+  header .gh{font-size:14px;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:8px 14px;border-radius:999px;background:var(--card);transition:.2s}
+  header .gh:hover{color:var(--ink);border-color:#c9c9c6}
+
+  /* hero strip (carousel) */
+  .strip-wrap{position:relative;margin-top:6px}
+  .strip{display:flex;gap:10px;overflow-x:auto;scroll-behavior:smooth;padding:6px 2px 14px;scrollbar-width:none}
+  .strip::-webkit-scrollbar{display:none}
+  .hero-chip{flex:0 0 auto;width:86px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;cursor:pointer;transition:.18s;border-width:1px}
+  .hero-chip img{width:100%;height:64px;object-fit:cover;object-position:top;border-radius:8px;display:block}
+  .hero-chip .n{font-size:11px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero-chip:hover{transform:translateY(-2px);border-color:#c9c9c6}
+  .hero-chip.active{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+  .strip-arrow{position:absolute;top:34px;z-index:2;width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .strip-arrow:hover{border-color:#c9c9c6}
+  .strip-arrow.l{left:-8px}
+  .strip-arrow.r{right:-8px}
+
+  /* main layout */
+  .layout{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;margin-top:18px;align-items:start}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+
+  /* left: hero visual */
+  .hero-card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .hero-card img.main{width:100%;display:block;aspect-ratio:16/10;object-fit:cover;object-position:center 12%}
+  .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff}
+  .hero-overlay h1{font-size:34px;letter-spacing:-.02em;line-height:1.05}
+  .hero-overlay p{color:rgba(255,255,255,.75);font-size:14px;margin-top:4px;max-width:520px}
+  @media(max-width:900px){.hero-overlay h1{font-size:26px}}
+
+  /* skills */
+  .skills{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-top:18px;padding:16px 18px}
+  .sec-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .sec-title small{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px}
+  .skill-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .skill{position:relative;width:52px}
+  .skill .step{position:absolute;top:-6px;left:-6px;z-index:2;background:var(--ink);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+  .skill img{width:52px;height:52px;border-radius:10px;border:1px solid var(--line);background:#0d0d0d;display:block}
+  .skill:hover img{border-color:var(--ink)}
+  .skill .cap{font-size:9px;color:var(--muted);margin-top:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* right: build sidebar */
+  .sidebar{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .build-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .build-head .name{font-size:15px;font-weight:700;line-height:1.35}
+  .build-head .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .cta{display:block;width:100%;margin-top:14px;padding:13px 16px;border:none;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
+  .cta:hover{background:var(--accent)}
+  .cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;margin-top:8px;text-align:center;text-decoration:none}
+  .cta.ghost:hover{border-color:var(--ink);background:transparent}
+
+  /* hovered item description box */
+  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:#fafafa;min-height:120px}
+  .desc-box .row1{display:flex;align-items:center;gap:10px}
+  .desc-box img{width:44px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d}
+  .desc-box .nm{font-weight:700;font-size:15px}
+  .desc-box .sub{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff}
+  .tag.weapon{background:var(--weapon)} .tag.vitality{background:var(--vitality)} .tag.spirit{background:var(--spirit)} .tag.t{background:var(--ink)}
+  .desc-box .txt{margin-top:10px;font-size:13.5px;line-height:1.55;color:#333}
+
+  /* item groups */
+  .igroup{margin-top:18px}
+  .igroup .cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .item{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:10px;cursor:pointer;transition:background .15s}
+  .item:hover,.item.sel{background:#f0f0ee}
+  .item img{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d;flex:0 0 auto}
+  .item .in{flex:1;min-width:0}
+  .item .n{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .p{font-size:12px;color:var(--muted)}
+  .item .bar{width:4px;height:34px;border-radius:2px;flex:0 0 auto}
+  .bar.weapon{background:var(--weapon)} .bar.vitality{background:var(--vitality)} .bar.spirit{background:var(--spirit)} .bar.other{background:#c9c9c6}
+
+  .loading{padding:60px 0;text-align:center;color:var(--muted);font-size:14px;grid-column:1/-1}
+  .err{color:var(--accent)}
+  footer{margin:40px 0 26px;color:var(--muted);font-size:12.5px;line-height:1.6}
+  footer a{color:var(--ink)}
+</style>
 </head>
 <body>
-  <div class="card">
-    <h1>hz1337</h1>
-    <p>GitHub Pages работает 🎉</p>
-    <a class="btn" href="https://github.com/GANDON32208/hz1337">Репозиторий на GitHub</a>
+<div class="wrap">
+  <header>
+    <div class="logo"><span class="dot"></span>hz1337 <span>/ Deadlock билды</span></div>
+    <a class="gh" href="https://github.com/GANDON32208/hz1337" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <div class="strip-wrap">
+    <button class="strip-arrow l" id="stripL" aria-label="назад">←</button>
+    <div class="strip" id="strip"></div>
+    <button class="strip-arrow r" id="stripR" aria-label="вперёд">→</button>
   </div>
+
+  <div class="layout">
+    <div>
+      <div class="hero-card">
+        <img class="main" id="heroImg" alt="">
+        <div class="hero-overlay">
+          <h1 id="heroName">Загрузка…</h1>
+          <p id="heroRole"></p>
+        </div>
+      </div>
+      <div class="skills">
+        <div class="sec-title">Порядок прокачки скиллов <small id="orderMeta"></small></div>
+        <div class="skill-row" id="skillRow"><span style="color:var(--muted);font-size:13px">Загрузка…</span></div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="build-head">
+        <div>
+          <div class="name" id="buildName">Билд</div>
+          <div class="meta" id="buildMeta"></div>
+        </div>
+      </div>
+      <div class="desc-box" id="descBox">
+        <div class="row1">
+          <img id="dImg" src="" alt="" style="visibility:hidden">
+          <div>
+            <div class="nm" id="dName">Наведись на предмет</div>
+            <div class="sub" id="dSub"></div>
+          </div>
+        </div>
+        <div class="txt" id="dTxt">Здесь появится описание предмета из игры.</div>
+      </div>
+      <button class="cta" id="copyBtn">Скопировать предметы билда</button>
+      <a class="cta ghost" id="srcLink" href="#" target="_blank" rel="noopener">Открыть билд на deadlock-api</a>
+      <div id="itemList"></div>
+      <div class="loading" id="listLoading">Загрузка данных игры…</div>
+    </div>
+  </div>
+
+  <footer>
+    Данные подтягиваются живьём с <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>
+    (иконки Valve / Deadlock API). Билд — самый популярный валидный билд из игры; порядок скиллов — по статистике последних матчей.
+    <br>Сайт: <a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> ·
+    <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a>
+  </footer>
+</div>
+
+<script>
+const API='https://api.deadlock-api.com';
+const CACHE_TTL=12*60*60*1000;
+let ITEMS=null, ABILITIES=null, HEROES=null;
+let currentHero=null, currentBuild=null, currentOrder=[];
+
+function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k));if(v&&Date.now()-v.t<CACHE_TTL)return v.d}catch(e){}return null}
+function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k,JSON.stringify({t:Date.now(),d}))}catch(e){}}
+
+async function jget(url,cacheKey){
+  const c=cacheKey&&cacheGet(cacheKey);
+  if(c)return c;
+  const r=await fetch(url);
+  if(!r.ok)throw new Error(url+' → HTTP '+r.status);
+  const d=await r.json();
+  if(cacheKey)cacheSet(cacheKey,d);
+  return d;
+}
+
+/* ---------- text cleanup: убрать svg-иконки из описаний ---------- */
+function cleanDesc(html){
+  if(!html)return '';
+  let s=typeof html==='string'?html:(html.desc||'');
+  s=s.replace(/<svg[\s\S]*?<\/svg>/gi,' * ');
+  s=s.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|li|div)>/gi,'\n');
+  s=s.replace(/<[^>]+>/g,'');
+  s=s.replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').replace(/\n /g,'\n').trim();
+  return s;
+}
+
+const SLOT_RU={weapon:'Оружие',vitality:'Жизненная сила',spirit:'Дух'};
+function tagFor(it){
+  const slot=it&&it.item_slot_type;
+  const tier=it&&it.item_tier?('Т'+it.item_tier):'';
+  const cost=it&&it.cost?('$'+it.cost):'';
+  return {slot:slot&&SLOT_RU[slot]?SLOT_RU[slot]:null, tier, cost};
+}
+
+/* ---------- загрузка справочников ---------- */
+async function init(){
+  const raw=await jget(API+'/v1/assets/heroes','heroes');
+  HEROES=raw.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
+    .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
+      img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
+      small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small)}))
+    .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  const items=await jget(API+'/v1/assets/items','items');
+  ITEMS={}; ABILITIES={};
+  for(const it of items){
+    if(it.type==='ability'&&it.hero!=null){
+      ABILITIES[it.id]={name:it.name,img:it.image_webp||it.image};
+    }else if(it.type==='upgrade'){
+      ITEMS[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
+        slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
+        desc:cleanDesc(it.description&&it.description.desc||it.description||'')};
+    }
+  }
+  renderStrip();
+  const byHash=hashHero();
+  const first=HEROES.find(h=>h.id===byHash)||HEROES[0];
+  selectHero(first.id,false);
+}
+
+/* ---------- карусель героев ---------- */
+function renderStrip(){
+  const strip=document.getElementById('strip');
+  strip.innerHTML='';
+  for(const h of HEROES){
+    const el=document.createElement('div');
+    el.className='hero-chip';el.dataset.id=h.id;
+    el.innerHTML=`<img loading="lazy" src="${h.small}" alt="${h.name}"><div class="n">${h.name}</div>`;
+    el.onclick=()=>selectHero(h.id,true);
+    strip.appendChild(el);
+  }
+  document.getElementById('stripL').onclick=()=>strip.scrollBy({left:-420,behavior:'smooth'});
+  document.getElementById('stripR').onclick=()=>strip.scrollBy({left:420,behavior:'smooth'});
+}
+function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:null}
+
+/* ---------- выбор героя ---------- */
+async function selectHero(id,pushHash){
+  if(currentHero===id)return;
+  currentHero=id;
+  if(pushHash!==false)history.replaceState(null,'','#hero='+id);
+  document.querySelectorAll('.hero-chip').forEach(c=>c.classList.toggle('active',+c.dataset.id===id));
+  const chip=document.querySelector(`.hero-chip[data-id="${id}"]`);
+  if(chip)chip.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+
+  const h=HEROES.find(x=>x.id===id);
+  document.getElementById('heroImg').src=h.img||'';
+  document.getElementById('heroName').textContent=h.name;
+  document.getElementById('heroRole').textContent=h.role;
+
+  const skillRow=document.getElementById('skillRow');
+  skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Загрузка…</span>';
+  const listLoading=document.getElementById('listLoading');
+  const itemList=document.getElementById('itemList');
+  itemList.innerHTML='';listLoading.style.display='block';listLoading.textContent='Загрузка билда…';
+  document.getElementById('buildName').textContent='Билд';
+  document.getElementById('buildMeta').textContent='';
+
+  const [build,order]=await Promise.allSettled([loadBuild(id),loadOrder(id)]);
+  if(order.status==='fulfilled')renderOrder(order.value);
+  else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
+  if(build.status==='fulfilled')renderBuild(build.value);
+  else{listLoading.style.display='block';listLoading.innerHTML='<span class="err">Билд не найден. Попробуй другого героя.</span>'}
+}
+
+/* ---------- популярный билд из игры ---------- */
+async function loadBuild(heroId){
+  const r=await jget(`${API}/v1/builds?hero_id=${heroId}&sort_by=favorites&sort_direction=desc&only_latest=true&limit=15`,null);
+  const ok=r.filter(b=>/[A-Za-z]{3}/.test(b.hero_build.name)&&/[A-Za-z]/.test(b.hero_build.description||''));
+  return (ok[0]||r[0])||null;
+}
+function renderBuild(data){
+  if(!data){document.getElementById('listLoading').innerHTML='<span class="err">Билд не найден.</span>';return}
+  currentBuild=data;
+  const b=data.hero_build;
+  document.getElementById('buildName').textContent=b.name.length>60?b.name.slice(0,60)+'…':b.name;
+  const up=new Date((b.last_updated_timestamp||0)*1000);
+  document.getElementById('buildMeta').textContent='из игры · обновлён '+up.toLocaleDateString('ru-RU');
+  document.getElementById('srcLink').href=`${API}/v1/builds/${b.hero_id}/${b.hero_build_id}`;
+  document.getElementById('listLoading').style.display='none';
+
+  const list=document.getElementById('itemList');
+  list.innerHTML='';
+  const names=[];
+  const cats=b.details&&b.details.mod_categories||[];
+  for(const c of cats){
+    const ids=(c.mods||[]).map(m=>m.ability_id);
+    const resolved=ids.map(id=>ITEMS[id]).filter(Boolean);
+    if(!resolved.length)continue;
+    resolved.forEach(it=>names.push(it.name));
+    const g=document.createElement('div');
+    g.className='igroup';
+    g.innerHTML=`<div class="cat">${escapeHtml(c.name)}</div>`;
+    for(const it of resolved){
+      const row=document.createElement('div');
+      row.className='item';
+      row.innerHTML=`<span class="bar ${it.slot||'other'}"></span>
+        <img loading="lazy" src="${it.img}" alt="">
+        <div class="in"><div class="n">${escapeHtml(it.name)}</div>
+        <div class="p">${it.cost?'$'+it.cost:''}</div></div>`;
+      row.onmouseenter=()=>showItem(it,row);
+      row.onclick=()=>showItem(it,row);
+      g.appendChild(row);
+    }
+    list.appendChild(g);
+  }
+  document.getElementById('copyBtn').onclick=()=>{
+    navigator.clipboard.writeText(names.join('\n')).then(()=>{
+      const btn=document.getElementById('copyBtn');const t=btn.textContent;
+      btn.textContent='Скопировано ✓';setTimeout(()=>btn.textContent=t,1200);
+    });
+  };
+  // сразу показать первый предмет
+  const first=list.querySelector('.item');
+  if(first)first.click();
+}
+function showItem(it,row){
+  document.querySelectorAll('.item.sel').forEach(x=>x.classList.remove('sel'));
+  row.classList.add('sel');
+  const t=tagFor(it);
+  document.getElementById('dImg').src=it.img||'';
+  document.getElementById('dImg').style.visibility='visible';
+  document.getElementById('dName').textContent=it.name;
+  document.getElementById('dSub').innerHTML=
+    (t.slot?`<span class="tag ${it.slot}">${t.slot}</span>`:'')+
+    (t.tier?`<span class="tag t">${t.tier}</span>`:'')+
+    (t.cost?`<span>${t.cost}</span>`:'');
+  document.getElementById('dTxt').textContent=it.desc||'Описание недоступно.';
+}
+
+/* ---------- порядок прокачки скиллов ---------- */
+async function loadOrder(heroId){
+  const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=20`,null);
+  if(!Array.isArray(r)||!r.length)throw new Error('no order');
+  r.sort((a,b)=>b.matches-a.matches);
+  return r[0];
+}
+function renderOrder(top){
+  currentOrder=top;
+  const row=document.getElementById('skillRow');
+  row.innerHTML='';
+  const total=top.matches;
+  const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
+  document.getElementById('orderMeta').textContent=
+    `по ${total.toLocaleString('ru-RU')} матчам · винрейт ${wr}%`;
+  top.abilities.forEach((id,i)=>{
+    const ab=ABILITIES[id];
+    if(!ab)return;
+    const el=document.createElement('div');
+    el.className='skill';
+    el.title='';
+    el.innerHTML=`<span class="step">${i+1}</span><img loading="lazy" src="${ab.img}" alt="${escapeHtml(ab.name)}"><div class="cap">${escapeHtml(ab.name)}</div>`;
+    row.appendChild(el);
+  });
+}
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+init().catch(e=>{
+  document.getElementById('listLoading').innerHTML='<span class="err">Не удалось загрузить данные: '+escapeHtml(e.message)+'</span>';
+});
+</script>
 </body>
 </html>
