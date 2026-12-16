@@ -1121,8 +1121,9 @@ async function show(url){
       obj.position.x-=bc.x;
       obj.position.z-=bc.z;
       const cy=(bb.max.y+bb.min.y)/2;
+      camY=cy;
       const sRad=sphere.radius*obj.scale.x;
-      const dist=(sRad/Math.tan(camera.fov*Math.PI/360))*1.12;
+      const dist=(sRad/Math.tan(camera.fov*Math.PI/360))*1.15;
       camera.position.set(0,cy,dist);
       camera.lookAt(0,cy,0);
     }
@@ -1137,20 +1138,32 @@ async function show(url){
     badge.style.display='none';
   }
 }
+const _faceVec=new THREE.Vector3(0,0,1);
+let camY=1.0;
 function loop(){
   requestAnimationFrame(loop);
   if(document.hidden||!shown)return;
   const dt=Math.min(0.05,clock.getDelta());
   if(mixer)mixer.update(dt);
-  // удержание в центре по костям + поворот лицом к камере поверх анимации
   if(current){
-    const m=calcFaceRy(current);
-    if(m!=null)baseRy+=((rotY-m))*0.05; // baseRy → -α (лицом к камере)
     const bb=boneBox(current);
     if(!bb.isEmpty()){
       const bc=bb.getCenter(new THREE.Vector3());
-      current.position.x+=(0-bc.x)*0.04;
-      current.position.z+=(0-bc.z)*0.04;
+      // модель всегда в центре кадра (анимация с root motion её таскает)
+      current.position.x+=(0-bc.x)*0.05;
+      current.position.y+=(camY-bc.y)*0.05;
+      current.position.z+=(0-bc.z)*0.05;
+      // камера плавно отъезжает/наезжает под размер позы — не даёт вылететь за края
+      const poseR=bb.getSize(new THREE.Vector3()).length()/2;
+      const targetDist=(Math.max(2.2,poseR*1.02)/Math.tan(camera.fov*Math.PI/360))*1.15;
+      camera.position.z+=(targetDist-camera.position.z)*0.03;
+      // разворот лицом к камере (вектором — без скачков на 180°)
+      const m=calcFaceRy(current);
+      if(m!=null){
+        _faceVec.lerp(new THREE.Vector3(Math.sin(m),0,Math.cos(m)),0.06).normalize();
+        const mLerp=Math.atan2(_faceVec.x,_faceVec.z);
+        baseRy+=(rotY-mLerp)*0.08;
+      }
     }
   }
   // персонаж плавно поворачивается в сторону курсора
