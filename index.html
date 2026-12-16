@@ -761,8 +761,6 @@ function ensureScene(){
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   scene=new THREE.Scene();
   camera=new THREE.PerspectiveCamera(28,1.6,0.01,100);
-  camera.position.set(0,1.12,4.7);
-  camera.lookAt(0,0.98,0);
   const hemi=new THREE.HemisphereLight(0xcfe0ff,0x33261a,1.15);
   const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-2,3.2,4);
   const rim=new THREE.DirectionalLight(0xff9a45,1.7);rim.position.set(2.6,2.2,-3);
@@ -838,6 +836,12 @@ async function show(url){
     const box2=new THREE.Box3().setFromObject(obj);
     const c2=box2.getCenter(new THREE.Vector3());
     obj.position.set(-c2.x,-box2.min.y,-c2.z);
+    // камера по размеру модели: вся фигура в кадре
+    const sRad=sphere.radius*obj.scale.x;
+    const midY=(box2.max.y+box2.min.y)/2;
+    const dist=(sRad/Math.tan(camera.fov*Math.PI/360))*1.12;
+    camera.position.set(0,midY,dist);
+    camera.lookAt(0,midY,0);
     group.add(obj);
     current=obj;
     mixer=new THREE.AnimationMixer(obj);
