@@ -902,7 +902,7 @@ addEventListener('resize',()=>{
 
 /* ---------- порядок прокачки скиллов ---------- */
 async function loadOrder(heroId){
-  const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=20`,null);
+  const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=20&min_average_badge=${ETERNUS_BADGE}`,null);
   if(!Array.isArray(r)||!r.length)throw new Error('no order');
   r.sort((a,b)=>b.matches-a.matches);
   return r[0];
@@ -928,12 +928,13 @@ function renderOrder(ids,meta){
 function renderOrderStats(top){
   const total=top.matches;
   const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
-  renderOrder(top.abilities,`полная раскачка по статистике матчей · винрейт ${wr}%`);
+  renderOrder(top.abilities,`полная раскачка по статистике матчей Eternus · винрейт ${wr}%`);
 }
 
-/* ---------- контрпики ---------- */
+/* ---------- контрпики (винрейт только с матчей ранга Eternus) ---------- */
+const ETERNUS_BADGE=100;
 async function loadCounters(heroId){
-  const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}`,null);
+  const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}&min_average_badge=${ETERNUS_BADGE}`,null);
   if(!Array.isArray(r)||!r.length)throw new Error('no data');
   const agg=new Map();
   for(const x of r){
@@ -966,7 +967,7 @@ function renderCounters({hard,easy}){
   let any=false;
   hard.forEach(x=>{const c=counterChip(x,'bad');if(c){hardRow.appendChild(c);any=true}});
   easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
-  document.getElementById('counterMeta').textContent='винрейт против них ниже 50% · клик откроет героя';
+  document.getElementById('counterMeta').textContent='матчи ранга Eternus · клик откроет героя';
   card.style.display=any?'block':'none';
   sweepLoaded();
 }
