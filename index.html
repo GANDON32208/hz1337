@@ -1025,8 +1025,9 @@ function renderHeroRanks(heroId){
       const el=document.createElement('div');
       el.className='rchip';
       const cls=wr>50?'good':(wr<50?'bad':'mid');
+      const img=rk.images&&(rk.images.small_webp||rk.images.small);
       el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей';
-      el.innerHTML=`<img loading="lazy" src="${rk.images.small_webp||rk.images.small}" alt="">
+      el.innerHTML=`${img?`<img loading="lazy" src="${img}" alt="">`:''}
         <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}">${wr}% · ${fmtMatches(s.matches)}</div></div>`;
       row.appendChild(el);
     }
