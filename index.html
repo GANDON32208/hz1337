@@ -482,7 +482,19 @@ function nearestChipEl(strip){
 }
 /* перетаскивание мышью с инерцией (на тач — нативный скролл) */
 function makeDragScroller(strip){
-  let down=false,xy=0,startS=0,vel=0,lastX=0,lastT=0,moved=false;
+  let down=false,xy=0,startS=0,vel=0,lastX=0,lastT=0,moved=false,settleT=null;
+  /* мягкая доводка: ближайшая карточка встаёт целиком (герой не меняется) */
+  function settleNearest(){
+    if(down)return;
+    const target=nearestChipEl(strip);
+    if(!target)return;
+    const want=centerScrollFor(strip,target);
+    if(axisV(strip)){
+      if(Math.abs(strip.scrollTop-want)>1)strip.scrollTo({top:want,behavior:'smooth'});
+    }else{
+      if(Math.abs(strip.scrollLeft-want)>1)strip.scrollTo({left:want,behavior:'smooth'});
+    }
+  }
   strip.addEventListener('pointerdown',e=>{
     if(e.pointerType!=='mouse')return;
     down=false; // решение ниже — только после проверки оси
@@ -491,6 +503,7 @@ function makeDragScroller(strip){
     xy=v?e.clientY:e.clientX;
     startS=v?strip.scrollTop:strip.scrollLeft;
     lastX=xy;lastT=performance.now();vel=0;
+    clearTimeout(settleT);
     strip.classList.add('dragging');
   });
   window.addEventListener('pointermove',e=>{
@@ -507,7 +520,7 @@ function makeDragScroller(strip){
   window.addEventListener('pointerup',()=>{
     if(!down)return;
     down=false;
-    // инерция затухает сама, без прищёлкивания — прокрутка не меняет героя
+    // инерция затухает сама; доводка придёт по дебаунсу скролла
     let velv=-vel*16;
     if(Math.abs(velv)>3){
       (function fling(){
@@ -522,6 +535,10 @@ function makeDragScroller(strip){
     if(moved){e.stopPropagation();e.preventDefault();moved=false}
   },true);
   strip.addEventListener('scrollend',()=>strip.classList.remove('dragging'));
+  strip.addEventListener('scroll',()=>{
+    clearTimeout(settleT);
+    settleT=setTimeout(()=>settleNearest(),450);
+  },{passive:true});
 }
 /* горизонтальный скроллер для таблеток билдов:
    колесо мыши листает вбок (страница вверх-вниз при этом не едет),
