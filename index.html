@@ -51,8 +51,10 @@
   .hero-chip .n{font-size:12.5px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hero-chip:hover{border-color:#c9c9c6}
   .hero-chip.active{transform:scale(1);opacity:1;border-color:var(--ink);box-shadow:0 6px 20px rgba(0,0,0,.18)}
-  .strip-arrow{position:absolute;z-index:2;width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.12)}
-  .strip-arrow:hover{border-color:#c9c9c6}
+  .strip-arrow{position:absolute;z-index:3;width:44px;height:44px;border-radius:50%;background:var(--btn-bg);color:var(--btn-fg);border:1px solid transparent;cursor:pointer;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:background .2s,color .2s,box-shadow .2s}
+  .strip-arrow:hover{background:var(--accent);color:#fff;box-shadow:0 6px 22px rgba(232,64,13,.45)}
+  .strip-arrow:hover.l{transform:translateX(-50%) scale(1.12)}
+  .strip-arrow:hover.r{transform:translateX(-50%) scale(1.12)}
   .strip-arrow.l{top:10px;left:50%;transform:translateX(-50%)}
   .strip-arrow.r{bottom:10px;left:50%;transform:translateX(-50%)}
 
@@ -73,6 +75,8 @@
     .hero-chip{width:140px}
     .strip-arrow.l{top:50%;left:6px;transform:translateY(-50%)}
     .strip-arrow.r{bottom:50%;top:auto;left:auto;right:6px;transform:translateY(50%)}
+    .strip-arrow:hover.l{transform:translateY(-50%) scale(1.12)}
+    .strip-arrow:hover.r{transform:translateY(50%) scale(1.12)}
   }
 
   /* left: hero visual — персонаж поверх фона (как в игре) */
@@ -231,9 +235,9 @@
 
   <div class="layout">
     <div class="strip-wrap">
-      <button class="strip-arrow l" id="stripL" aria-label="назад">←</button>
+      <button class="strip-arrow l" id="stripL" aria-label="назад">↑</button>
       <div class="strip" id="strip"></div>
-      <button class="strip-arrow r" id="stripR" aria-label="вперёд">→</button>
+      <button class="strip-arrow r" id="stripR" aria-label="вперёд">↓</button>
     </div>
 
     <div>
@@ -603,6 +607,14 @@ function renderStrip(){
   strip.addEventListener('scrollend',()=>suppressScroll=false);
   document.getElementById('stripL').onclick=()=>stepHero(-1);
   document.getElementById('stripR').onclick=()=>stepHero(1);
+  // стрелки смотрят по направлению ленты: ↑↓ вертикально, ←→ горизонтально
+  function syncArrowDirs(){
+    const vert=axisV(strip);
+    document.getElementById('stripL').textContent=vert?'↑':'←';
+    document.getElementById('stripR').textContent=vert?'↓':'→';
+  }
+  syncArrowDirs();
+  window.addEventListener('resize',()=>{clearTimeout(window.__arT);window.__arT=setTimeout(syncArrowDirs,150)});
   sweepLoaded();
 }
 function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:null}
