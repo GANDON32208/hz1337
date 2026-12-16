@@ -61,11 +61,11 @@
   .layout>*{min-width:0}
   @media(max-width:900px){.layout{grid-template-columns:1fr}}
 
-  /* left: hero visual + 3d model */
+  /* left: hero visual — персонаж поверх фона (как в игре) */
   .hero-card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:16/10}
-  .hero-card img.main{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block}
-  #heroCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none}
-  .model-badge{position:absolute;top:12px;right:12px;z-index:3;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;padding:5px 11px;border-radius:999px;display:none;backdrop-filter:blur(4px)}
+  .hero-card img.main{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block;transform:scale(1.06);transition:transform .35s cubic-bezier(.22,.61,.36,1)}
+  .hero-card img.figure{position:absolute;right:-2%;bottom:0;height:114%;max-width:70%;object-fit:contain;object-position:bottom right;z-index:1;transition:transform .35s cubic-bezier(.22,.61,.36,1),opacity .4s;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26%);mask-image:linear-gradient(90deg,transparent 0,#000 26%)}
   .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;z-index:2;pointer-events:none}
   .hero-overlay h1{font-size:34px;letter-spacing:-.02em;line-height:1.05}
   .hero-overlay p{color:rgba(255,255,255,.75);font-size:14px;margin-top:4px;max-width:520px}
@@ -218,8 +218,7 @@
     <div>
       <div class="hero-card" id="heroCard">
         <img class="main" id="heroImg" alt="">
-        <canvas id="heroCanvas"></canvas>
-        <div class="model-badge" id="modelBadge">3D-модель загружается…</div>
+        <img class="figure" id="heroFigure" alt="">
         <div class="hero-overlay">
           <h1 id="heroName">Загрузка…</h1>
           <p id="heroRole"></p>
@@ -575,7 +574,8 @@ async function selectHero(id,opts){
   const h=HEROES.find(x=>x.id===id);
   document.getElementById('heroImg').src=h.bg||h.img||'';
   document.getElementById('heroImg').style.objectPosition=h.bg?'center 30%':'center 12%';
-  showHeroModel(h.model);
+  document.getElementById('heroFigure').src=h.img||'';
+  document.getElementById('heroFigure').style.opacity=(h.img||h.bg)?'':'0';
   document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
@@ -931,11 +931,20 @@ function moveTip(e){
 }
 function hideTip(){if(tipEl)tipEl.style.display='none'}
 
-/* ---------- 3D-модель героя (модуль three.js подхватит через HeroModel3D) ---------- */
-function showHeroModel(url){
-  if(window.HeroModel3D)window.HeroModel3D.show(url);
-  else window.__pendingModel=url;
-}
+/* параллакс: персонаж и фон слегка смещаются за курсором */
+(function(){
+  const card=document.getElementById('heroCard');
+  const fig=document.getElementById('heroFigure');
+  const bg=document.getElementById('heroImg');
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    const mx=((e.clientX-r.left)/r.width)*2-1;
+    const my=((e.clientY-r.top)/r.height)*2-1;
+    fig.style.transform=`translate(${(mx*12).toFixed(1)}px,${(my*7).toFixed(1)}px)`;
+    bg.style.transform=`scale(1.12) translate(${(mx*-7).toFixed(1)}px,${(my*-4).toFixed(1)}px)`;
+  });
+  card.addEventListener('mouseleave',()=>{fig.style.transform='';bg.style.transform='';});
+})();
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
@@ -951,229 +960,6 @@ document.getElementById('heroFilter').addEventListener('keydown',e=>{
 init().catch(e=>{
   document.getElementById('listLoading').innerHTML='<span class="err">Не удалось загрузить данные: '+escapeHtml(e.message)+'</span>';
 });
-// если three.js не загрузился (нет сети/CDN) — просто прячем бейдж и работаем на артах
-setTimeout(()=>{if(!window.HeroModel3D)document.getElementById('modelBadge').style.display='none'},9000);
-</script>
-
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"}}
-</script>
-<script type="module">
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-
-const card=document.getElementById('heroCard');
-const canvas=document.getElementById('heroCanvas');
-const badge=document.getElementById('modelBadge');
-let renderer=null,scene=null,camera=null,group=null,mixer=null,current=null,clock=null,shown=false;
-let mouseX=0,mouseY=0,rotX=0,rotY=0,baseRy=0;
-const cache=new Map();
-const MAX_CACHE=5;
-
-function ensureScene(){
-  if(renderer)return true;
-  try{
-    renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-  }catch(e){return false}
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-  renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(28,1.6,0.01,100);
-  const hemi=new THREE.HemisphereLight(0xcfe0ff,0x33261a,1.15);
-  const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-2,3.2,4);
-  const rim=new THREE.DirectionalLight(0xff9a45,1.7);rim.position.set(2.6,2.2,-3);
-  const fill=new THREE.DirectionalLight(0x8fa4ff,0.75);fill.position.set(3,0.4,2.2);
-  scene.add(hemi,key,rim,fill);
-  group=new THREE.Group();scene.add(group);
-  clock=new THREE.Clock();
-  new ResizeObserver(sizeCanvas).observe(card);
-  sizeCanvas();
-  loop();
-  card.addEventListener('mousemove',e=>{
-    const r=card.getBoundingClientRect();
-    mouseX=((e.clientX-r.left)/r.width)*2-1;
-    mouseY=((e.clientY-r.top)/r.height)*2-1;
-  });
-  card.addEventListener('mouseleave',()=>{mouseX=0;mouseY=0});
-  return true;
-}
-function sizeCanvas(){
-  if(!renderer)return;
-  const w=card.clientWidth,h=card.clientHeight;
-  if(!w||!h)return;
-  renderer.setSize(w,h,false);
-  camera.aspect=w/h;
-  camera.updateProjectionMatrix();
-}
-function disposeObj(root){
-  root.traverse(o=>{
-    if(o.geometry)o.geometry.dispose();
-    if(o.material){
-      const ms=Array.isArray(o.material)?o.material:[o.material];
-      ms.forEach(m=>{for(const k in m)if(m[k]&&m[k].isTexture)m[k].dispose();m.dispose()});
-    }
-  });
-}
-/* бокс по костям скелета — реальная поза */
-const _bv=new THREE.Vector3();
-function boneBox(obj){
-  const bb=new THREE.Box3();
-  obj.updateWorldMatrix(true,true);
-  obj.traverse(o=>{if(o.isBone){o.getWorldPosition(_bv);bb.expandByPoint(_bv)}});
-  return bb;
-}
-/* направление «лица» по парным костям: вектор от левой к правой + up = взгляд */
-const FACE_ORDER=['clavicle','shoulder','arm','elbow','hand'];
-function calcFaceRy(obj){
-  const pairs={};
-  obj.updateWorldMatrix(true,true);
-  obj.traverse(o=>{
-    if(!o.isBone)return;
-    const n=o.name.toLowerCase();
-    let type=null;
-    for(const t of FACE_ORDER)if(n.includes(t)){type=t;break}
-    if(!type)return;
-    const isL=/(^|[^a-z])l([^a-z]|$)|left/i.test(n);
-    const isR=/(^|[^a-z])r([^a-z]|$)|right/i.test(n);
-    if(isL===isR)return;
-    pairs[type]=pairs[type]||{};
-    const p=o.getWorldPosition(new THREE.Vector3());
-    if(isL&&!pairs[type].l)pairs[type].l=p;
-    if(isR&&!pairs[type].r)pairs[type].r=p;
-  });
-  for(const t of FACE_ORDER){
-    const p=pairs[t];
-    if(p&&p.l&&p.r){
-      const right=new THREE.Vector3().subVectors(p.r,p.l);
-      right.y=0;
-      if(right.lengthSq()>1e-8){
-        right.normalize();
-        const f=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),right);
-        return Math.atan2(f.x,f.z); // фактический мировой угол «лица»
-      }
-    }
-  }
-  // запасной путь — локальный квартернион головы/таза
-  let faceBone=null;
-  obj.traverse(o=>{if(!faceBone&&o.isBone&&/head|hips|pelvis|root/i.test(o.name))faceBone=o});
-  if(faceBone){
-    const fwd=new THREE.Vector3(0,0,1).applyQuaternion(faceBone.getWorldQuaternion(new THREE.Quaternion()));
-    return -Math.atan2(fwd.x,fwd.z);
-  }
-  return null;
-}
-function disposeCurrent(){
-  if(!current)return;
-  group.remove(current);
-  disposeObj(current);
-  current=null;mixer=null;
-}
-function evictCache(keepUrl){
-  while(cache.size>MAX_CACHE){
-    let victim=null;
-    for(const k of cache.keys())if(k!==keepUrl&&k!==lastUrl){victim=k;break}
-    if(!victim)break;
-    const g=cache.get(victim);
-    disposeObj(g.scene);
-    cache.delete(victim);
-  }
-}
-const loader=new GLTFLoader();
-loader.setMeshoptDecoder(MeshoptDecoder);
-let lastUrl=null;
-async function show(url){
-  lastUrl=url;
-  if(!ensureScene())return;
-  disposeCurrent();
-  if(!url){canvas.style.display='none';badge.style.display='none';shown=false;return}
-  badge.style.display='block';
-  try{
-    let gltf=cache.get(url);
-    if(!gltf){
-      gltf=await loader.loadAsync(url);
-      cache.set(url,gltf);
-      evictCache(url);
-    }
-    const obj=cloneSkinned(gltf.scene);
-    obj.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
-    const box=new THREE.Box3().setFromObject(obj);
-    const sphere=box.getBoundingSphere(new THREE.Sphere());
-    obj.scale.setScalar(2.2/Math.max(0.001,sphere.radius));
-    const box2=new THREE.Box3().setFromObject(obj);
-    const c2=box2.getCenter(new THREE.Vector3());
-    obj.position.set(-c2.x,-box2.min.y,-c2.z);
-    group.add(obj);
-    current=obj;
-    mixer=new THREE.AnimationMixer(obj);
-    if(gltf.animations&&gltf.animations.length)mixer.clipAction(gltf.animations[0]).play();
-    mixer.update(0.02);
-    group.rotation.set(0,0,0);
-    group.updateMatrixWorld(true);
-    const f0=calcFaceRy(obj);
-    baseRy=f0!=null?-f0:0;
-    // центрирование по реальной позе (кости), а не по bind-позе
-    const bb=boneBox(obj);
-    if(!bb.isEmpty()){
-      const bc=bb.getCenter(new THREE.Vector3());
-      obj.position.x-=bc.x;
-      obj.position.z-=bc.z;
-      const cy=(bb.max.y+bb.min.y)/2;
-      camY=cy;
-      const sRad=sphere.radius*obj.scale.x;
-      const dist=(sRad/Math.tan(camera.fov*Math.PI/360))*1.15;
-      camera.position.set(0,cy,dist);
-      camera.lookAt(0,cy,0);
-    }
-    rotY=0;rotX=0;
-    canvas.style.display='block';
-    shown=true;
-  }catch(e){
-    console.warn('3D-модель не загрузилась:',url,e);
-    canvas.style.display='none';
-    shown=false;
-  }finally{
-    badge.style.display='none';
-  }
-}
-const _faceVec=new THREE.Vector3(0,0,1);
-let camY=1.0;
-function loop(){
-  requestAnimationFrame(loop);
-  if(document.hidden||!shown)return;
-  const dt=Math.min(0.05,clock.getDelta());
-  if(mixer)mixer.update(dt);
-  if(current){
-    const bb=boneBox(current);
-    if(!bb.isEmpty()){
-      const bc=bb.getCenter(new THREE.Vector3());
-      // жёсткая привязка: центр позы всегда точно в центре кадра (root motion не утащит)
-      current.position.x-=bc.x;
-      current.position.y+=camY-bc.y;
-      current.position.z-=bc.z;
-      // камера плавно отъезжает/наезжает под размер позы — не даёт вылететь за края
-      const poseR=bb.getSize(new THREE.Vector3()).length()/2;
-      const targetDist=(Math.max(2.2,poseR*1.02)/Math.tan(camera.fov*Math.PI/360))*1.15;
-      camera.position.z+=(targetDist-camera.position.z)*0.03;
-      // разворот лицом к камере (вектором — без скачков на 180°)
-      const m=calcFaceRy(current);
-      if(m!=null){
-        _faceVec.lerp(new THREE.Vector3(Math.sin(m),0,Math.cos(m)),0.06).normalize();
-        const mLerp=Math.atan2(_faceVec.x,_faceVec.z);
-        baseRy+=(rotY-mLerp)*0.08;
-      }
-    }
-  }
-  // персонаж плавно поворачивается в сторону курсора
-  rotY+=((mouseX*0.55)-rotY)*0.07;
-  rotX+=((mouseY*0.1)-rotX)*0.07;
-  if(group){group.rotation.y=baseRy+rotY;group.rotation.x=rotX}
-  renderer.render(scene,camera);
-}
-window.HeroModel3D={show,_rot:()=>({rotY,rotX,mouseX,mouseY,baseRy,shown})};
-if(window.__pendingModel){const u=window.__pendingModel;window.__pendingModel=null;show(u)}
 </script>
 </body>
 </html>
