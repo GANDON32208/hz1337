@@ -119,6 +119,25 @@
   .err{color:var(--accent)}
   footer{margin:40px 0 26px;color:var(--muted);font-size:12.5px;line-height:1.6}
   footer a{color:var(--ink)}
+
+  /* counters */
+  .counters{display:none}
+  .crow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .cchip{display:flex;align-items:center;gap:9px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px 7px;cursor:pointer;transition:.15s}
+  .cchip:hover{border-color:var(--ink);transform:translateY(-1px)}
+  .cchip img{width:38px;height:38px;border-radius:9px;background:#0d0d0d}
+  .cchip .n{font-size:12.5px;font-weight:700;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cchip .wr{font-size:11.5px;color:var(--muted)}
+  .cchip.bad .wr{color:var(--accent);font-weight:700}
+  .cchip.good .wr{color:var(--vitality);font-weight:700}
+
+  /* floating tooltip (skills) */
+  .tip{position:fixed;z-index:99;max-width:300px;background:#0b0e13;border:1px solid #30363d;border-radius:12px;padding:12px 14px;color:#e6edf3;font-size:12.5px;line-height:1.5;pointer-events:none;display:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  .tip .tn{font-weight:700;font-size:13.5px;margin-bottom:6px;display:flex;gap:8px;align-items:center}
+  .tip .tn img{width:28px;height:28px;border-radius:7px;background:#161b22}
+  .tip .td{color:#b0bac4;white-space:pre-line}
+  .tip .tstats{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .tip .tstats span{background:#1c2129;border:1px solid #30363d;border-radius:999px;padding:2px 8px;font-size:11px;color:#9aa4b0}
 </style>
 </head>
 <body>
@@ -154,6 +173,12 @@
         <div class="sec-title">Порядок прокачки скиллов <small id="orderMeta"></small></div>
         <div class="skill-row" id="skillRow"><span style="color:var(--muted);font-size:13px">Загрузка…</span></div>
       </div>
+      <div class="skills counters" id="counterCard" style="display:none">
+        <div class="sec-title">Контрпики <small id="counterMeta"></small></div>
+        <div class="crow" id="hardRow"></div>
+        <div class="sec-title" style="margin-top:16px">Удобные матчи <small>против кого винрейт выше</small></div>
+        <div class="crow" id="easyRow"></div>
+      </div>
     </div>
 
     <div class="sidebar">
@@ -181,9 +206,11 @@
     </div>
   </div>
 
+  <div class="tip" id="tip"></div>
+
   <footer>
     Данные подтягиваются живьём с <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>
-    (иконки Valve / Deadlock API). Билды — самые популярные билды из игры, переключаются списком у заголовка; порядок скиллов — по статистике последних матчей.
+    (иконки Valve / Deadlock API). Билды — самые популярные билды из игры, переключаются списком у заголовка; порядок скиллов и контрпики — по статистике последних матчей.
     <br>Сайт: <a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> ·
     <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a>
   </footer>
@@ -258,17 +285,21 @@ function tagFor(it){
 
 /* ---------- загрузка справочников ---------- */
 async function init(){
-  const raw=await jget(API+'/v1/assets/heroes','heroes');
+  const raw=await jget(API+'/v1/assets/heroes','heroes_v2');
   HEROES=raw.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
     .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
+      bg:h.images&&(h.images.background_image_webp||h.images.background_image),
       small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small)}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  const items=await jget(API+'/v1/assets/items','items_v2');
+  const items=await jget(API+'/v1/assets/items','items_v3');
   ITEMS={}; ABILITIES={};
   for(const it of items){
     if(it.type==='ability'&&it.hero!=null){
-      ABILITIES[it.id]={name:it.name,img:it.image_webp||it.image};
+      ABILITIES[it.id]={name:it.name,img:it.image_webp||it.image,
+        desc:cleanDesc(it.description&&it.description.desc||it.description||''),
+        cd:it.properties&&it.properties.AbilityCooldown?it.properties.AbilityCooldown.value:null,
+        dur:it.properties&&it.properties.AbilityDuration?it.properties.AbilityDuration.value:null};
     }else if(it.type==='upgrade'){
       ITEMS[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
         slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
@@ -320,7 +351,8 @@ async function selectHero(id,pushHash){
   if(chip)chip.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
 
   const h=HEROES.find(x=>x.id===id);
-  document.getElementById('heroImg').src=h.img||'';
+  document.getElementById('heroImg').src=h.bg||h.img||'';
+  document.getElementById('heroImg').style.objectPosition=h.bg?'center 30%':'center 12%';
   document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
@@ -332,10 +364,13 @@ async function selectHero(id,pushHash){
   document.getElementById('buildName').textContent='Билд';
   document.getElementById('buildMeta').textContent='';
   document.getElementById('bswitch').innerHTML='';
+  document.getElementById('counterCard').style.display='none';
+  hideTip();
 
-  const [builds,order]=await Promise.allSettled([loadBuilds(id),loadOrder(id)]);
+  const [builds,order,counters]=await Promise.allSettled([loadBuilds(id),loadOrder(id),loadCounters(id)]);
   if(order.status==='fulfilled')renderOrder(order.value);
   else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
+  if(counters.status==='fulfilled')renderCounters(counters.value);
   if(builds.status==='fulfilled'&&builds.value.length){
     heroBuilds=builds.value;
     renderBuildSwitcher();
@@ -456,11 +491,73 @@ function renderOrder(top){
     if(!ab)return;
     const el=document.createElement('div');
     el.className='skill';
-    el.title='';
     el.innerHTML=`<span class="step">${i+1}</span><img loading="lazy" src="${ab.img}" alt="${escapeHtml(ab.name)}" title="${escapeHtml(ab.name)}"><div class="cap">${escapeHtml(ab.name)}</div>`;
+    el.addEventListener('mouseenter',e=>showTip(ab,e));
+    el.addEventListener('mousemove',moveTip);
+    el.addEventListener('mouseleave',hideTip);
     row.appendChild(el);
   });
 }
+
+/* ---------- контрпики ---------- */
+async function loadCounters(heroId){
+  const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}`,null);
+  if(!Array.isArray(r)||!r.length)throw new Error('no data');
+  const agg=new Map();
+  for(const x of r){
+    const a=agg.get(x.enemy_hero_id)||{wins:0,m:0};
+    a.wins+=x.wins;a.m+=x.matches_played;
+    agg.set(x.enemy_hero_id,a);
+  }
+  const list=[...agg.entries()]
+    .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
+    .filter(x=>x.m>=3000&&HEROES.some(h=>h.id===x.id));
+  list.sort((a,b)=>a.wr-b.wr);
+  return {hard:list.slice(0,5),easy:list.slice(-5).reverse()};
+}
+function counterChip(x,cls){
+  const h=HEROES.find(h=>h.id===x.id);
+  if(!h)return null;
+  const el=document.createElement('div');
+  el.className='cchip '+cls;
+  el.title='Открыть билд: '+h.name;
+  el.innerHTML=`<img loading="lazy" src="${h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${(x.m/1000).toFixed(0)}k матчей</div></div>`;
+  el.onclick=()=>selectHero(x.id,true);
+  return el;
+}
+function renderCounters({hard,easy}){
+  const card=document.getElementById('counterCard');
+  const hardRow=document.getElementById('hardRow');
+  const easyRow=document.getElementById('easyRow');
+  hardRow.innerHTML='';easyRow.innerHTML='';
+  let any=false;
+  hard.forEach(x=>{const c=counterChip(x,'bad');if(c){hardRow.appendChild(c);any=true}});
+  easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
+  document.getElementById('counterMeta').textContent='винрейт против них ниже 50% · клик откроет героя';
+  card.style.display=any?'block':'none';
+}
+
+/* ---------- плавающий тултип ---------- */
+const tipEl=document.getElementById('tip');
+function showTip(ab,e){
+  const st=[];
+  if(ab.cd&&ab.cd!=='0')st.push('КД: '+ab.cd+' с');
+  if(ab.dur&&ab.dur!=='0')st.push('длительность: '+ab.dur+' с');
+  tipEl.innerHTML=`<div class="tn"><img src="${ab.img}" alt="">${escapeHtml(ab.name)}</div>`+
+    (ab.desc?`<div class="td">${escapeHtml(ab.desc)}</div>`:'')+
+    (st.length?`<div class="tstats">${st.map(s=>`<span>${escapeHtml(s)}</span>`).join('')}</div>`:'');
+  tipEl.style.display='block';
+  moveTip(e);
+}
+function moveTip(e){
+  const r=tipEl.getBoundingClientRect();
+  let x=e.clientX+14,y=e.clientY+16;
+  if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;
+  if(y+r.height>innerHeight-8)y=e.clientY-r.height-16;
+  tipEl.style.left=Math.max(8,x)+'px';
+  tipEl.style.top=Math.max(8,y)+'px';
+}
+function hideTip(){if(tipEl)tipEl.style.display='none'}
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
