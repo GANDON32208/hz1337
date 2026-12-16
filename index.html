@@ -482,28 +482,7 @@ function nearestChipEl(strip){
 }
 /* перетаскивание мышью с инерцией (на тач — нативный скролл) */
 function makeDragScroller(strip){
-  let down=false,xy=0,startS=0,vel=0,lastX=0,lastT=0,moved=false,settleT=null;
-  /* доводка только «огрызков»: если карточка срезана краем сильнее чем на 2/3 —
-     дотянуть её целиком в кадр; обычная остановка прокрутки ничего не двигает */
-  function settleNearest(){
-    if(down)return;
-    const v=axisV(strip);
-    const sR=strip.getBoundingClientRect();
-    let target=null;
-    for(const ch of strip.children){
-      const rr=ch.getBoundingClientRect();
-      const vis=v?(Math.min(sR.bottom,rr.bottom)-Math.max(sR.top,rr.top))
-                :(Math.min(sR.right,rr.right)-Math.max(sR.left,rr.left));
-      if(vis>0&&vis<rr.height*0.35){target=ch;break}
-    }
-    if(!target)return;
-    const want=centerScrollFor(strip,target);
-    if(axisV(strip)){
-      if(Math.abs(strip.scrollTop-want)>1)strip.scrollTo({top:want,behavior:'smooth'});
-    }else{
-      if(Math.abs(strip.scrollLeft-want)>1)strip.scrollTo({left:want,behavior:'smooth'});
-    }
-  }
+  let down=false,xy=0,startS=0,vel=0,lastX=0,lastT=0,moved=false;
   strip.addEventListener('pointerdown',e=>{
     if(e.pointerType!=='mouse')return;
     down=false; // решение ниже — только после проверки оси
@@ -512,7 +491,6 @@ function makeDragScroller(strip){
     xy=v?e.clientY:e.clientX;
     startS=v?strip.scrollTop:strip.scrollLeft;
     lastX=xy;lastT=performance.now();vel=0;
-    clearTimeout(settleT);
     strip.classList.add('dragging');
   });
   window.addEventListener('pointermove',e=>{
@@ -529,7 +507,7 @@ function makeDragScroller(strip){
   window.addEventListener('pointerup',()=>{
     if(!down)return;
     down=false;
-    // инерция затухает сама; доводка придёт по дебаунсу скролла
+    // инерция затухает сама, без прищёлкивания — прокрутка не меняет героя
     let velv=-vel*16;
     if(Math.abs(velv)>3){
       (function fling(){
@@ -544,10 +522,6 @@ function makeDragScroller(strip){
     if(moved){e.stopPropagation();e.preventDefault();moved=false}
   },true);
   strip.addEventListener('scrollend',()=>strip.classList.remove('dragging'));
-  strip.addEventListener('scroll',()=>{
-    clearTimeout(settleT);
-    settleT=setTimeout(()=>settleNearest(),450);
-  },{passive:true});
 }
 /* горизонтальный скроллер для таблеток билдов:
    колесо мыши листает вбок (страница вверх-вниз при этом не едет),
