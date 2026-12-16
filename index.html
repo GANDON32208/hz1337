@@ -76,6 +76,10 @@
   .skill:hover img{border-color:var(--ink)}
   .skill .cap{font-size:9px;color:var(--muted);margin-top:4px;text-align:center;line-height:1.25;height:23px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;word-break:break-word}
 
+  /* плавное появление картинок (без чёрных квадратов при догрузке) */
+  .skill img,.item img,.cchip img,#heroImg{opacity:0;transition:opacity .4s}
+  .skill img.ld,.item img.ld,.cchip img.ld,#heroImg.ld{opacity:1}
+
   /* right: build sidebar */
   .sidebar{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
   .build-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
@@ -323,6 +327,7 @@ function renderStrip(){
     el.onclick=()=>selectHero(h.id,true);
     strip.appendChild(el);
   }
+  sweepLoaded();
   document.getElementById('stripL').onclick=()=>strip.scrollBy({left:-420,behavior:'smooth'});
   document.getElementById('stripR').onclick=()=>strip.scrollBy({left:420,behavior:'smooth'});
 }
@@ -456,6 +461,7 @@ function renderBuild(data){
   // сразу показать первый предмет
   const first=list.querySelector('.item');
   if(first)first.click();
+  sweepLoaded();
 }
 function showItem(it,row){
   document.querySelectorAll('.item.sel').forEach(x=>x.classList.remove('sel'));
@@ -497,6 +503,7 @@ function renderOrder(top){
     el.addEventListener('mouseleave',hideTip);
     row.appendChild(el);
   });
+  sweepLoaded();
 }
 
 /* ---------- контрпики ---------- */
@@ -535,6 +542,7 @@ function renderCounters({hard,easy}){
   easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
   document.getElementById('counterMeta').textContent='винрейт против них ниже 50% · клик откроет героя';
   card.style.display=any?'block':'none';
+  sweepLoaded();
 }
 
 /* ---------- плавающий тултип ---------- */
@@ -560,6 +568,10 @@ function moveTip(e){
 function hideTip(){if(tipEl)tipEl.style.display='none'}
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* плавное появление всех картинок */
+function sweepLoaded(){document.querySelectorAll('img').forEach(im=>{if(im.complete)im.classList.add('ld')})}
+document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.add('ld')},true);
 
 document.getElementById('heroFilter').addEventListener('input',e=>filterHeroes(e.target.value));
 document.getElementById('heroFilter').addEventListener('keydown',e=>{
