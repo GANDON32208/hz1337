@@ -95,6 +95,10 @@
   .cta.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
 
   /* build switcher */
+  .bswitch-wrap{position:relative}
+  .bswitch-wrap::before,.bswitch-wrap::after{content:'';position:absolute;top:0;bottom:0;width:26px;pointer-events:none;z-index:1}
+  .bswitch-wrap::before{left:0;background:linear-gradient(90deg,var(--card),transparent)}
+  .bswitch-wrap::after{right:0;background:linear-gradient(270deg,var(--card),transparent)}
   .bswitch{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding:6px calc(50% - 110px) 2px;scrollbar-width:none;scroll-snap-type:x mandatory;cursor:grab;user-select:none;-webkit-user-select:none}
   .bswitch::-webkit-scrollbar{display:none}
   .bswitch.dragging{cursor:grabbing;scroll-snap-type:none}
@@ -102,15 +106,21 @@
   .bswitch button:hover{color:var(--ink);border-color:#c9c9c6}
   .bswitch button.active{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
 
-  /* hovered item description box */
-  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);min-height:120px}
-  .desc-box .row1{display:flex;align-items:center;gap:10px}
+  /* плавная смена списка предметов при переключении билда */
+  @keyframes listIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+  #itemList.swap-in{animation:listIn .3s ease}
+
+  /* hovered item description box — фиксированная высота, ничего не прыгает */
+  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);height:184px;overflow:hidden}
+  .desc-box .dcontent{display:flex;flex-direction:column;height:100%;opacity:1;transform:none;transition:opacity .18s ease,transform .18s ease}
+  .desc-box .dcontent.swap{opacity:0;transform:translateY(5px)}
+  .desc-box .row1{display:flex;align-items:center;gap:10px;flex:0 0 auto}
   .desc-box img{width:44px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d}
   .desc-box .nm{font-weight:700;font-size:15px}
   .desc-box .sub{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff}
   .tag.weapon{background:var(--weapon)} .tag.vitality{background:var(--vitality)} .tag.spirit{background:var(--spirit)} .tag.t{background:var(--ink);color:var(--btn-fg)}
-  .desc-box .txt{margin-top:10px;font-size:13.5px;line-height:1.55;color:var(--ink2);white-space:pre-line}
+  .desc-box .txt{margin-top:10px;font-size:13.5px;line-height:1.55;color:var(--ink2);white-space:pre-line;flex:1;min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent);mask-image:linear-gradient(180deg,#000 72%,transparent)}
 
   /* item groups */
   .igroup{margin-top:18px}
@@ -199,16 +209,20 @@
           <div class="meta" id="buildMeta"></div>
         </div>
       </div>
-      <div class="bswitch" id="bswitch"></div>
+      <div class="bswitch-wrap">
+        <div class="bswitch" id="bswitch"></div>
+      </div>
       <div class="desc-box" id="descBox">
-        <div class="row1">
-          <img id="dImg" src="" alt="" style="visibility:hidden">
-          <div>
-            <div class="nm" id="dName">Наведись на предмет</div>
-            <div class="sub" id="dSub"></div>
+        <div class="dcontent" id="dContent">
+          <div class="row1">
+            <img id="dImg" src="" alt="" style="visibility:hidden">
+            <div>
+              <div class="nm" id="dName">Наведись на предмет</div>
+              <div class="sub" id="dSub"></div>
+            </div>
           </div>
+          <div class="txt" id="dTxt">Здесь появится описание предмета из игры.</div>
         </div>
-        <div class="txt" id="dTxt">Здесь появится описание предмета из игры.</div>
       </div>
       <button class="cta" id="copyBtn">Скопировать предметы билда</button>
       <button class="cta ghost" id="copyIdBtn" title="ID билда из игрового редактора">Скопировать ID билда</button>
@@ -564,20 +578,36 @@ function renderBuild(data){
   // сразу показать первый предмет
   const first=list.querySelector('.item');
   if(first)first.click();
+  // плавное появление списка при смене билда
+  list.classList.remove('swap-in');void list.offsetWidth;list.classList.add('swap-in');
   sweepLoaded();
 }
+let swapToken=0;
 function showItem(it,row){
   document.querySelectorAll('.item.sel').forEach(x=>x.classList.remove('sel'));
   row.classList.add('sel');
   const t=tagFor(it);
-  document.getElementById('dImg').src=it.img||'';
-  document.getElementById('dImg').style.visibility='visible';
-  document.getElementById('dName').textContent=it.name;
-  document.getElementById('dSub').innerHTML=
-    (t.slot?`<span class="tag ${it.slot}">${t.slot}</span>`:'')+
-    (t.tier?`<span class="tag t">${t.tier}</span>`:'')+
-    (t.cost?`<span>${t.cost}</span>`:'');
-  document.getElementById('dTxt').textContent=it.desc||'Описание недоступно.';
+  const box=document.getElementById('dContent');
+  const apply=()=>{
+    document.getElementById('dImg').src=it.img||'';
+    document.getElementById('dImg').style.visibility='visible';
+    document.getElementById('dName').textContent=it.name;
+    document.getElementById('dSub').innerHTML=
+      (t.slot?`<span class="tag ${it.slot}">${t.slot}</span>`:'')+
+      (t.tier?`<span class="tag t">${t.tier}</span>`:'')+
+      (t.cost?`<span>${t.cost}</span>`:'');
+    const txt=document.getElementById('dTxt');
+    txt.textContent=it.desc||'Описание недоступно.';
+    txt.title=it.desc||''; // полный текст при долгом наведении
+  };
+  const token=++swapToken;
+  if(box.classList.contains('swap')){apply();return}
+  box.classList.add('swap');
+  setTimeout(()=>{
+    if(token!==swapToken)return;
+    apply();
+    box.classList.remove('swap');
+  },170);
 }
 
 /* ---------- порядок прокачки скиллов ---------- */
