@@ -61,10 +61,12 @@
   .layout>*{min-width:0}
   @media(max-width:900px){.layout{grid-template-columns:1fr}}
 
-  /* left: hero visual */
-  .hero-card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-  .hero-card img.main{width:100%;display:block;aspect-ratio:16/10;object-fit:cover;object-position:center 12%}
-  .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff}
+  /* left: hero visual + 3d model */
+  .hero-card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;aspect-ratio:16/10}
+  .hero-card img.main{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block}
+  #heroCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none}
+  .model-badge{position:absolute;top:12px;right:12px;z-index:3;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;padding:5px 11px;border-radius:999px;display:none;backdrop-filter:blur(4px)}
+  .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;z-index:2;pointer-events:none}
   .hero-overlay h1{font-size:34px;letter-spacing:-.02em;line-height:1.05}
   .hero-overlay p{color:rgba(255,255,255,.75);font-size:14px;margin-top:4px;max-width:520px}
   @media(max-width:900px){.hero-overlay h1{font-size:26px}}
@@ -183,8 +185,10 @@
 
   <div class="layout">
     <div>
-      <div class="hero-card">
+      <div class="hero-card" id="heroCard">
         <img class="main" id="heroImg" alt="">
+        <canvas id="heroCanvas"></canvas>
+        <div class="model-badge" id="modelBadge">3D-модель загружается…</div>
         <div class="hero-overlay">
           <h1 id="heroName">Загрузка…</h1>
           <p id="heroRole"></p>
@@ -310,12 +314,13 @@ function tagFor(it){
 
 /* ---------- загрузка справочников ---------- */
 async function init(){
-  const raw=await jget(API+'/v1/assets/heroes','heroes_v2');
+  const raw=await jget(API+'/v1/assets/heroes','heroes_v3');
   HEROES=raw.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
     .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
       bg:h.images&&(h.images.background_image_webp||h.images.background_image),
-      small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small)}))
+      small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
+      model:h.models&&h.models.hero_select}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   const items=await jget(API+'/v1/assets/items','items_v3');
   ITEMS={}; ABILITIES={};
@@ -466,6 +471,7 @@ async function selectHero(id,opts){
   const h=HEROES.find(x=>x.id===id);
   document.getElementById('heroImg').src=h.bg||h.img||'';
   document.getElementById('heroImg').style.objectPosition=h.bg?'center 30%':'center 12%';
+  showHeroModel(h.model);
   document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
@@ -704,6 +710,12 @@ function moveTip(e){
 }
 function hideTip(){if(tipEl)tipEl.style.display='none'}
 
+/* ---------- 3D-модель героя (модуль three.js подхватит через HeroModel3D) ---------- */
+function showHeroModel(url){
+  if(window.HeroModel3D)window.HeroModel3D.show(url);
+  else window.__pendingModel=url;
+}
+
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
 /* плавное появление всех картинок */
@@ -718,6 +730,139 @@ document.getElementById('heroFilter').addEventListener('keydown',e=>{
 init().catch(e=>{
   document.getElementById('listLoading').innerHTML='<span class="err">Не удалось загрузить данные: '+escapeHtml(e.message)+'</span>';
 });
+// если three.js не загрузился (нет сети/CDN) — просто прячем бейдж и работаем на артах
+setTimeout(()=>{if(!window.HeroModel3D)document.getElementById('modelBadge').style.display='none'},9000);
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
+
+const card=document.getElementById('heroCard');
+const canvas=document.getElementById('heroCanvas');
+const badge=document.getElementById('modelBadge');
+let renderer=null,scene=null,camera=null,group=null,mixer=null,current=null,clock=null,shown=false;
+let mouseX=0,mouseY=0,rotX=0,rotY=0;
+const cache=new Map();
+const MAX_CACHE=5;
+
+function ensureScene(){
+  if(renderer)return true;
+  try{
+    renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  }catch(e){return false}
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(28,1.6,0.01,100);
+  camera.position.set(0,1.12,4.7);
+  camera.lookAt(0,0.98,0);
+  const hemi=new THREE.HemisphereLight(0xcfe0ff,0x33261a,1.15);
+  const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-2,3.2,4);
+  const rim=new THREE.DirectionalLight(0xff9a45,1.7);rim.position.set(2.6,2.2,-3);
+  const fill=new THREE.DirectionalLight(0x8fa4ff,0.75);fill.position.set(3,0.4,2.2);
+  scene.add(hemi,key,rim,fill);
+  group=new THREE.Group();scene.add(group);
+  clock=new THREE.Clock();
+  new ResizeObserver(sizeCanvas).observe(card);
+  sizeCanvas();
+  loop();
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    mouseX=((e.clientX-r.left)/r.width)*2-1;
+    mouseY=((e.clientY-r.top)/r.height)*2-1;
+  });
+  card.addEventListener('mouseleave',()=>{mouseX=0;mouseY=0});
+  return true;
+}
+function sizeCanvas(){
+  if(!renderer)return;
+  const w=card.clientWidth,h=card.clientHeight;
+  if(!w||!h)return;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+function disposeObj(root){
+  root.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){
+      const ms=Array.isArray(o.material)?o.material:[o.material];
+      ms.forEach(m=>{for(const k in m)if(m[k]&&m[k].isTexture)m[k].dispose();m.dispose()});
+    }
+  });
+}
+function disposeCurrent(){
+  if(!current)return;
+  group.remove(current);
+  disposeObj(current);
+  current=null;mixer=null;
+}
+function evictCache(keepUrl){
+  while(cache.size>MAX_CACHE){
+    let victim=null;
+    for(const k of cache.keys())if(k!==keepUrl&&k!==lastUrl){victim=k;break}
+    if(!victim)break;
+    const g=cache.get(victim);
+    disposeObj(g.scene);
+    cache.delete(victim);
+  }
+}
+const loader=new GLTFLoader();
+let lastUrl=null;
+async function show(url){
+  lastUrl=url;
+  if(!ensureScene())return;
+  disposeCurrent();
+  if(!url){canvas.style.display='none';badge.style.display='none';shown=false;return}
+  badge.style.display='block';
+  try{
+    let gltf=cache.get(url);
+    if(!gltf){
+      gltf=await loader.loadAsync(url);
+      cache.set(url,gltf);
+      evictCache(url);
+    }
+    const obj=cloneSkinned(gltf.scene);
+    obj.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+    const box=new THREE.Box3().setFromObject(obj);
+    const sphere=box.getBoundingSphere(new THREE.Sphere());
+    obj.scale.setScalar(2.2/Math.max(0.001,sphere.radius));
+    const box2=new THREE.Box3().setFromObject(obj);
+    const c2=box2.getCenter(new THREE.Vector3());
+    obj.position.set(-c2.x,-box2.min.y,-c2.z);
+    group.add(obj);
+    current=obj;
+    mixer=new THREE.AnimationMixer(obj);
+    if(gltf.animations&&gltf.animations.length)mixer.clipAction(gltf.animations[0]).play();
+    rotY=0;rotX=0;
+    canvas.style.display='block';
+    shown=true;
+  }catch(e){
+    canvas.style.display='none';
+    shown=false;
+  }finally{
+    badge.style.display='none';
+  }
+}
+function loop(){
+  requestAnimationFrame(loop);
+  if(document.hidden||!shown)return;
+  const dt=Math.min(0.05,clock.getDelta());
+  if(mixer)mixer.update(dt);
+  // персонаж плавно поворачивается в сторону курсора
+  rotY+=((mouseX*0.55)-rotY)*0.07;
+  rotX+=((mouseY*0.1)-rotX)*0.07;
+  if(group){group.rotation.y=rotY;group.rotation.x=rotX}
+  renderer.render(scene,camera);
+}
+window.HeroModel3D={show};
+if(window.__pendingModel){const u=window.__pendingModel;window.__pendingModel=null;show(u)}
 </script>
 </body>
 </html>
