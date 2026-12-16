@@ -96,39 +96,70 @@
   .cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;margin-top:8px;text-align:center;text-decoration:none}
   .cta.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
 
-  /* build switcher */
-  .bswitch-wrap{position:relative}
-  .bswitch-wrap::before,.bswitch-wrap::after{content:'';position:absolute;top:0;bottom:0;width:26px;pointer-events:none;z-index:1}
-  .bswitch-wrap::before{left:0;background:linear-gradient(90deg,var(--card),transparent)}
-  .bswitch-wrap::after{right:0;background:linear-gradient(270deg,var(--card),transparent)}
-  .bswitch{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding:6px calc(50% - 110px) 2px;scrollbar-width:none;scroll-snap-type:x mandatory;cursor:grab;user-select:none;-webkit-user-select:none}
+  /* общая «эпловская» кривая: быстрый старт, долгое мягкое торможение */
+  :root{--ease:cubic-bezier(.32,.72,0,1);--ease-out:cubic-bezier(.22,.61,.36,1)}
+
+  /* build switcher: ровно от левого края, колесо/палец/перетаскивание, скользящая «таблетка» */
+  .bswitch-wrap{position:relative;margin-top:14px}
+  .bswitch-wrap::before,.bswitch-wrap::after{content:'';position:absolute;top:0;bottom:0;width:40px;pointer-events:none;z-index:3;opacity:0;transition:opacity .3s}
+  .bswitch-wrap::before{left:0;background:linear-gradient(90deg,var(--card) 15%,transparent)}
+  .bswitch-wrap::after{right:0;background:linear-gradient(270deg,var(--card) 15%,transparent)}
+  .bswitch-wrap.fl::before,.bswitch-wrap.fr::after{opacity:1}
+  .bswitch{position:relative;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab;user-select:none;-webkit-user-select:none}
   .bswitch::-webkit-scrollbar{display:none}
-  .bswitch.dragging{cursor:grabbing;scroll-snap-type:none}
-  .bswitch button{scroll-snap-align:center;flex:0 0 auto;max-width:220px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.2s}
+  .bswitch.dragging{cursor:grabbing}
+  .bswitch button{position:relative;z-index:1;flex:0 0 auto;max-width:220px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .35s,border-color .35s,transform .2s var(--ease-out)}
   .bswitch button:hover{color:var(--ink);border-color:#c9c9c6}
-  .bswitch button.active{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
+  .bswitch button:active{transform:scale(.95)}
+  .bswitch button.active{color:var(--btn-fg);border-color:transparent}
+  .bthumb{position:absolute;top:0;left:0;z-index:0;border-radius:999px;background:var(--btn-bg);pointer-events:none;opacity:0;transition:transform .5s var(--ease),width .5s var(--ease),opacity .25s}
+  .bthumb.on{opacity:1}
 
-  /* плавная смена списка предметов при переключении билда */
-  @keyframes listIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-  #itemList.swap-in{animation:listIn .3s ease}
-
-  /* hovered item description box — фиксированная высота, ничего не прыгает */
-  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);height:184px;overflow:hidden}
-  .desc-box .dcontent{display:flex;flex-direction:column;height:100%;opacity:1;transform:none;transition:opacity .18s ease,transform .18s ease}
-  .desc-box .dcontent.swap{opacity:0;transform:translateY(5px)}
-  .desc-box .row1{display:flex;align-items:center;gap:10px;flex:0 0 auto}
-  .desc-box img{width:44px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d}
+  /* панель описания: фиксированная высота (ничего не прыгает), длинный текст листается внутри */
+  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px 8px 14px 14px;background:var(--soft);height:200px;overflow:hidden;transition:box-shadow .3s}
+  @media(min-width:901px){.desc-box{position:sticky;top:12px;z-index:5}}
+  .desc-box.stuck{box-shadow:0 14px 34px -14px rgba(0,0,0,.45)}
+  .desc-box .dcontent{display:flex;flex-direction:column;height:100%;opacity:1;transform:none;filter:none;transition:opacity .28s var(--ease-out),transform .28s var(--ease-out),filter .28s var(--ease-out)}
+  .desc-box .dcontent.swap{opacity:0;transform:translateY(6px);filter:blur(3px);transition-duration:.14s}
+  .desc-box .row1{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding-right:6px}
+  .desc-box img{width:44px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d;transition:transform .35s var(--ease)}
+  .desc-box .dcontent.swap img{transform:scale(.9)}
   .desc-box .nm{font-weight:700;font-size:15px}
   .desc-box .sub{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff}
   .tag.weapon{background:var(--weapon)} .tag.vitality{background:var(--vitality)} .tag.spirit{background:var(--spirit)} .tag.t{background:var(--ink);color:var(--btn-fg)}
-  .desc-box .txt{margin-top:10px;font-size:13.5px;line-height:1.55;color:var(--ink2);white-space:pre-line;flex:1;min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent);mask-image:linear-gradient(180deg,#000 72%,transparent)}
+  @property --ft{syntax:'<length>';inherits:false;initial-value:0px}
+  @property --fb{syntax:'<length>';inherits:false;initial-value:0px}
+  .desc-box .txt{margin-top:10px;font-size:13.5px;line-height:1.6;color:var(--ink2);flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:8px;
+    scrollbar-width:thin;scrollbar-color:transparent transparent;
+    --ft:0px;--fb:0px;transition:--ft .3s,--fb .3s,scrollbar-color .3s;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%)}
+  .desc-box .txt.ft{--ft:22px}
+  .desc-box .txt.fb{--fb:34px}
+  .desc-box:hover .txt.scrollable{scrollbar-color:var(--line) transparent}
+  .desc-box .txt::-webkit-scrollbar{width:4px}
+  .desc-box .txt::-webkit-scrollbar-thumb{background:transparent;border-radius:4px}
+  .desc-box:hover .txt.scrollable::-webkit-scrollbar-thumb{background:var(--line)}
+  .desc-box .txt p+p{margin-top:8px}
+
+  /* появление списка предметов лесенкой */
+  @keyframes itemIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 
   /* item groups */
+  #itemList{position:relative}
   .igroup{margin-top:18px}
-  .igroup .cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line)}
-  .item{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:10px;cursor:pointer;transition:background .15s}
-  .item:hover,.item.sel{background:var(--hover)}
+  .igroup .cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line);animation:itemIn .45s var(--ease-out) both;animation-delay:calc(var(--i,0) * 22ms)}
+  .item{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:10px;cursor:pointer;transition:background .2s;animation:itemIn .45s var(--ease-out) both;animation-delay:calc(var(--i,0) * 22ms)}
+  .item:hover{background:var(--soft)}
+  .item.sel:hover{background:transparent}
+  /* выделение выбранного предмета плавно переезжает между строками */
+  .isel{position:absolute;top:0;left:0;right:0;z-index:0;border-radius:10px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--line);pointer-events:none;opacity:0;transition:transform .45s var(--ease),height .45s var(--ease),opacity .25s}
+  .isel.on{opacity:1}
+  @media (prefers-reduced-motion:reduce){
+    .bthumb,.isel,.desc-box .dcontent,.desc-box img,.item,.igroup .cat{transition:none!important;animation:none!important}
+  }
   .item img{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d;flex:0 0 auto}
   .item .in{flex:1;min-width:0}
   .item .n{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -337,7 +368,6 @@ async function init(){
     }
   }
   renderStrip();
-  makeDragScroller(document.getElementById('bswitch'));
   const byHash=hashHero();
   const first=HEROES.find(h=>h.id===byHash)||HEROES[0];
   // мгновенно центрируем выбранного героя без анимации
@@ -401,6 +431,80 @@ function makeDragScroller(strip){
   },true);
   strip.addEventListener('scrollend',()=>strip.classList.remove('dragging'));
 }
+/* горизонтальный скроллер для таблеток билдов:
+   колесо мыши листает вбок (страница вверх-вниз при этом не едет),
+   тачпад — 1:1, мышь — перетаскивание с инерцией, палец — нативный скролл */
+function makeHScroller(el,wrap){
+  let pos=0,target=0,raf=0,last=0;
+  let down=false,moved=false,startX=0,startPos=0,vel=0,lx=0,lt=0;
+  const max=()=>Math.max(0,el.scrollWidth-el.clientWidth);
+  const clamp=v=>Math.max(0,Math.min(max(),v));
+  const sync=()=>{pos=target=el.scrollLeft};
+  function fades(){
+    const m=max(),x=el.scrollLeft;
+    wrap.classList.toggle('fl',x>2);
+    wrap.classList.toggle('fr',x<m-2);
+  }
+  function tick(t){
+    const dt=last?Math.min(64,t-last):16.7;last=t;
+    pos+=(target-pos)*(1-Math.pow(1-0.17,dt/16.7)); // плавное «доезжание», не зависит от частоты кадров
+    if(Math.abs(target-pos)<0.4){pos=target;el.scrollLeft=pos;fades();raf=0;return}
+    el.scrollLeft=pos;fades();
+    raf=requestAnimationFrame(tick);
+  }
+  const start=()=>{if(!raf){last=0;raf=requestAnimationFrame(tick)}};
+  const stop=()=>{cancelAnimationFrame(raf);raf=0};
+
+  el.addEventListener('wheel',e=>{
+    if(max()<=0)return; // всё помещается — колесо листает страницу как обычно
+    e.preventDefault();
+    const unit=e.deltaMode===1?32:e.deltaMode===2?el.clientWidth:1;
+    if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){ // горизонтальный свайп тачпадом — один в один
+      stop();el.scrollLeft+=e.deltaX*unit;sync();fades();return;
+    }
+    if(!raf)sync();
+    target=clamp(target+e.deltaY*unit);
+    start();
+  },{passive:false});
+
+  el.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse'||e.button!==0)return;
+    down=true;moved=false;stop();sync();
+    startX=lx=e.clientX;startPos=pos;lt=performance.now();vel=0;
+  });
+  window.addEventListener('pointermove',e=>{
+    if(!down)return;
+    const dx=e.clientX-startX;
+    if(!moved&&Math.abs(dx)>4){moved=true;el.classList.add('dragging')}
+    if(!moved)return;
+    pos=target=clamp(startPos-dx);el.scrollLeft=pos;fades();
+    const now=performance.now(),dt=now-lt;
+    if(dt>0)vel=0.8*((e.clientX-lx)/dt)+0.2*vel;
+    lx=e.clientX;lt=now;
+  });
+  window.addEventListener('pointerup',()=>{
+    if(!down)return;
+    down=false;el.classList.remove('dragging');
+    if(moved&&performance.now()-lt<80){target=clamp(pos-vel*260);start()} // бросок с инерцией
+  });
+  // после перетаскивания не засчитываем клик по таблетке
+  el.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+  el.addEventListener('scroll',()=>{if(!raf&&!down)sync();fades()},{passive:true});
+  new ResizeObserver(fades).observe(el);
+
+  return {
+    fades,
+    reset(){stop();el.scrollLeft=0;sync();fades()},
+    scrollToEl(b){
+      if(max()<=0)return;
+      if(!raf)sync();
+      target=clamp(b.offsetLeft+b.offsetWidth/2-el.clientWidth/2);
+      start();
+    }
+  };
+}
+const bScroller=makeHScroller(document.getElementById('bswitch'),document.querySelector('.bswitch-wrap'));
+
 function onStripScroll(){
   if(suppressScroll)return;
   requestAnimationFrame(()=>{
@@ -483,13 +587,16 @@ async function selectHero(id,opts){
   document.getElementById('buildName').textContent='Билд';
   document.getElementById('buildMeta').textContent='';
   document.getElementById('bswitch').innerHTML='';
+  bScroller.reset();
   document.getElementById('copyIdBtn').textContent='Скопировать ID билда';
   clearTimeout(swapTimer);swapTimer=null;pending=null;
+  clearTimeout(aim.timer);aim.hover=null;selRow=null;
   document.getElementById('dContent').classList.remove('swap');
   document.getElementById('dImg').style.visibility='hidden';
   document.getElementById('dName').textContent='Наведись на предмет';
   document.getElementById('dSub').innerHTML='';
   document.getElementById('dTxt').textContent='Здесь появится описание предмета из игры.';
+  txtFades();
   document.getElementById('counterCard').style.display='none';
   hideTip();
 
@@ -514,28 +621,41 @@ async function loadBuilds(heroId){
 }
 function renderBuildSwitcher(){
   const sw=document.getElementById('bswitch');
-  sw.innerHTML='';
-  heroBuilds.forEach((b,i)=>{
+  sw.innerHTML='<span class="bthumb" id="bthumb"></span>';
+  heroBuilds.forEach(b=>{
     const btn=document.createElement('button');
     btn.type='button';
     btn.textContent=b.hero_build.name.trim();
     btn.title=b.hero_build.name;
-    btn.addEventListener('click',()=>renderBuild(b));
+    btn.addEventListener('click',()=>{if(currentBuild!==b)renderBuild(b)});
     sw.appendChild(btn);
   });
+  bScroller.reset();
 }
+/* «таблетка» активного билда переезжает к нужной кнопке */
+function moveThumb(btn,instant){
+  const th=document.getElementById('bthumb');
+  if(!th||!btn)return;
+  const jump=instant||!th.classList.contains('on');
+  if(jump)th.style.transition='none';
+  th.style.width=btn.offsetWidth+'px';
+  th.style.height=btn.offsetHeight+'px';
+  th.style.transform=`translate(${btn.offsetLeft}px,${btn.offsetTop}px)`;
+  th.classList.add('on');
+  if(jump){void th.offsetWidth;th.style.transition=''}
+}
+function activeBuildBtn(){return document.querySelector('#bswitch button.active')}
 function markBuild(data){
-  const sw=document.getElementById('bswitch');
-  [...sw.children].forEach((btn,i)=>btn.classList.toggle('active',heroBuilds[i]===data));
+  const btns=[...document.querySelectorAll('#bswitch button')];
+  btns.forEach((btn,i)=>btn.classList.toggle('active',heroBuilds[i]===data));
+  const act=activeBuildBtn();
+  moveThumb(act);
+  if(act)bScroller.scrollToEl(act);
 }
 function renderBuild(data){
   if(!data){document.getElementById('listLoading').innerHTML='<span class="err">Билд не найден.</span>';return}
   currentBuild=data;
   markBuild(data);
-  // плавно центрируем активный билд в переключателе
-  const swEl=document.getElementById('bswitch');
-  const activeB=[...swEl.children].find(x=>x.classList.contains('active'));
-  if(activeB)swEl.scrollTo({left:centerScrollFor(swEl,activeB),behavior:'smooth'});
   const b=data.hero_build;
   document.getElementById('buildName').textContent=b.name.length>60?b.name.slice(0,60)+'…':b.name;
   const up=new Date((b.last_updated_timestamp||0)*1000);
@@ -554,8 +674,11 @@ function renderBuild(data){
 
   const list=document.getElementById('itemList');
   list.innerHTML='';
+  clearTimeout(aim.timer);aim.hover=null;selRow=null;
   const names=[];
   const cats=b.details&&b.details.mod_categories||[];
+  let n=0; // номер строки для анимации «лесенкой»
+  const stag=el=>el.style.setProperty('--i',Math.min(n++,16));
   for(const c of cats){
     const ids=(c.mods||[]).map(m=>m.ability_id);
     const resolved=ids.map(id=>ITEMS[id]).filter(Boolean);
@@ -564,15 +687,19 @@ function renderBuild(data){
     const g=document.createElement('div');
     g.className='igroup';
     g.innerHTML=`<div class="cat">${escapeHtml(c.name)}</div>`;
+    stag(g.firstChild);
     for(const it of resolved){
       const row=document.createElement('div');
       row.className='item';
+      stag(row);
       row.innerHTML=`<span class="bar ${it.slot||'other'}"></span>
         <img loading="lazy" src="${it.img}" alt="">
         <div class="in"><div class="n">${escapeHtml(it.name)}</div>
         <div class="p">${it.cost?'$'+it.cost:''}</div></div>`;
-      row.onmouseenter=()=>showItem(it,row);
-      row.onclick=()=>showItem(it,row);
+      row._it=it;
+      row.addEventListener('mouseenter',()=>aimEnter(row));
+      row.addEventListener('mouseleave',()=>aimLeave(row));
+      row.addEventListener('click',()=>{clearTimeout(aim.timer);selectItem(row)});
       g.appendChild(row);
     }
     list.appendChild(g);
@@ -585,12 +712,94 @@ function renderBuild(data){
   };
   // сразу показать первый предмет
   const first=list.querySelector('.item');
-  if(first)first.click();
-  // плавное появление списка при смене билда
-  list.classList.remove('swap-in');void list.offsetWidth;list.classList.add('swap-in');
+  if(first)selectItem(first);
   sweepLoaded();
 }
+
+/* ---------- выбор предмета наведением: «menu aim», как в меню Apple ----------
+   Если курсор быстро идёт вверх к панели описания, предметы по пути не выбираются.
+   Предмет выбирается, когда курсор на нём остановился или движется не к панели. */
+const AIM_DELAY=260, AIM_TOL=80;
+const aim={locs:[],timer:0,hover:null,lastDelayLoc:null};
+let selRow=null,lastScrollT=0;
+document.addEventListener('mousemove',e=>{
+  aim.locs.push({x:e.clientX,y:e.clientY,t:performance.now()});
+  if(aim.locs.length>12)aim.locs.shift();
+},{passive:true});
+// откуда курсор шёл: точка примерно 50 мс назад (направление без дрожания)
+function aimPrev(){
+  const L=aim.locs,now=performance.now();
+  for(let i=L.length-2;i>=0;i--)if(now-L[i].t>=50)return L[i];
+  return L[0];
+}
+
+function inTri(p,a,b,c){
+  const s=(p1,p2,p3)=>(p1.x-p3.x)*(p2.y-p3.y)-(p2.x-p3.x)*(p1.y-p3.y);
+  const d1=s(p,a,b),d2=s(p,b,c),d3=s(p,c,a);
+  return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0));
+}
+function aimDelay(){
+  const loc=aim.locs[aim.locs.length-1],prev=aimPrev();
+  if(!loc||!prev||loc===prev)return 0;
+  if(performance.now()-loc.t>90)return 0;                   // курсор уже стоит — выбираем
+  const box=document.getElementById('descBox').getBoundingClientRect();
+  if(box.bottom<0||box.top>innerHeight)return 0;            // панели не видно — целиться некуда
+  const L=aim.lastDelayLoc;
+  if(L&&L.x===loc.x&&L.y===loc.y)return 0;                  // курсор остановился — выбираем
+  if(loc.y>=prev.y)return 0;                                 // идём не вверх
+  // направление движения попадает в треугольник «откуда шли → нижние углы панели»?
+  if(!inTri(loc,prev,{x:box.left-AIM_TOL,y:box.bottom},{x:box.right+AIM_TOL,y:box.bottom}))return 0;
+  aim.lastDelayLoc=loc;
+  return AIM_DELAY;
+}
+function aimEnter(row){
+  aim.hover=row;
+  clearTimeout(aim.timer);
+  const attempt=()=>{
+    if(aim.hover!==row)return;
+    // страница прокручивается под неподвижным курсором — ждём, пока остановится
+    if(performance.now()-lastScrollT<140){aim.timer=setTimeout(attempt,140);return}
+    const d=aimDelay();
+    if(d)aim.timer=setTimeout(attempt,d);
+    else selectItem(row);
+  };
+  attempt();
+}
+function aimLeave(row){if(aim.hover===row)aim.hover=null}
+
+function moveSel(row,instant){
+  const list=document.getElementById('itemList');
+  let hl=list.querySelector('.isel');
+  if(!hl){hl=document.createElement('div');hl.className='isel';list.prepend(hl)}
+  const jump=instant||!hl.classList.contains('on');
+  if(jump)hl.style.transition='none';
+  hl.style.height=row.offsetHeight+'px';
+  hl.style.transform=`translateY(${row.offsetTop}px)`;
+  hl.classList.add('on');
+  if(jump){void hl.offsetWidth;hl.style.transition=''}
+}
+function selectItem(row){
+  if(selRow===row)return;
+  if(selRow)selRow.classList.remove('sel');
+  selRow=row;row.classList.add('sel');
+  moveSel(row);
+  showItem(row._it);
+}
+
+/* ---------- панель описания ---------- */
 let swapTimer=null,pending=null;
+function descHtml(s){
+  return s.split(/\n{2,}/).map(p=>'<p>'+escapeHtml(p.trim()).replace(/\n/g,'<br>')+'</p>').join('');
+}
+// затемнения сверху/снизу появляются, только если в ту сторону есть ещё текст
+function txtFades(){
+  const t=document.getElementById('dTxt');
+  const room=t.scrollHeight-t.clientHeight;
+  const over=room>2;
+  t.classList.toggle('scrollable',over);
+  t.classList.toggle('ft',over&&t.scrollTop>2);
+  t.classList.toggle('fb',over&&t.scrollTop<room-2);
+}
 function applyItem(it){
   const t=tagFor(it);
   document.getElementById('dImg').src=it.img||'';
@@ -601,12 +810,11 @@ function applyItem(it){
     (t.tier?`<span class="tag t">${t.tier}</span>`:'')+
     (t.cost?`<span>${t.cost}</span>`:'');
   const txt=document.getElementById('dTxt');
-  txt.textContent=it.desc||'Описание недоступно.';
-  txt.title=it.desc||''; // полный текст при долгом наведении
+  txt.innerHTML=descHtml(it.desc||'Описание недоступно.');
+  txt.scrollTop=0;
+  txtFades();
 }
-function showItem(it,row){
-  document.querySelectorAll('.item.sel').forEach(x=>x.classList.remove('sel'));
-  row.classList.add('sel');
+function showItem(it){
   pending=it; // применится самый свежий предмет
   if(swapTimer)return;
   const box=document.getElementById('dContent');
@@ -617,8 +825,21 @@ function showItem(it,row){
     const it2=pending;pending=null;
     if(it2)applyItem(it2);
     box.classList.remove('swap');
-  },wasVisible?170:0);
+  },wasVisible?140:0);
 }
+document.getElementById('dTxt').addEventListener('scroll',txtFades,{passive:true});
+
+/* на ПК панель описания прилипает к верху экрана — тень, когда она «висит» над списком */
+addEventListener('scroll',()=>{
+  lastScrollT=performance.now();
+  const box=document.getElementById('descBox');
+  box.classList.toggle('stuck',innerWidth>900&&box.getBoundingClientRect().top<=12.5);
+},{passive:true});
+addEventListener('resize',()=>{
+  moveThumb(activeBuildBtn(),true);bScroller.fades();
+  if(selRow)moveSel(selRow,true);
+  txtFades();
+});
 
 /* ---------- порядок прокачки скиллов ---------- */
 async function loadOrder(heroId){
