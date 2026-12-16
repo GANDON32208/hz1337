@@ -980,11 +980,12 @@ function counterChip(x,cls){
   const el=document.createElement('div');
   el.className='cchip '+cls;
   el.title='Открыть билд: '+h.name;
-  el.innerHTML=`<img loading="lazy" src="${h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${(x.m/1000).toFixed(0)}k матчей</div></div>`;
+  el.innerHTML=`<img loading="lazy" src="${h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
   el.onclick=()=>selectHero(x.id,{scroll:true});
   return el;
 }
-function renderCounters({hard,easy}){
+function renderCounters(data){
+  const {hard,easy}=data;
   const card=document.getElementById('counterCard');
   const hardRow=document.getElementById('hardRow');
   const easyRow=document.getElementById('easyRow');
