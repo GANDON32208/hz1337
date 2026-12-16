@@ -67,7 +67,7 @@
   .strip-wrap::before,.strip-wrap::after{content:'';position:absolute;left:0;right:0;height:46px;z-index:1;pointer-events:none}
   .strip-wrap::before{top:0;background:linear-gradient(180deg,var(--bgfade),transparent)}
   .strip-wrap::after{bottom:0;background:linear-gradient(0deg,var(--bgfade),transparent)}
-  .strip{display:flex;flex-direction:column;gap:14px;height:100%;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;padding:24px 2px;scrollbar-width:none;cursor:grab}
+  .strip{display:flex;flex-direction:column;gap:14px;height:100%;overflow-y:auto;overflow-x:hidden;padding:24px 2px;scrollbar-width:none;cursor:grab}
   .strip::-webkit-scrollbar{display:none}
   .strip.dragging{cursor:grabbing;scroll-snap-type:none}
   .hero-chip{scroll-snap-align:center;flex:0 0 auto;width:100%;background:linear-gradient(180deg,#1e2734,#161d29);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:8px 8px 7px;text-align:center;cursor:pointer;transform:scale(.92);opacity:.75;transition:transform .35s cubic-bezier(.22,.61,.36,1),opacity .35s,border-color .2s,box-shadow .35s;user-select:none;-webkit-user-select:none}
@@ -100,7 +100,7 @@
     .strip-wrap{position:static;height:auto}
     .strip-wrap::before{background:linear-gradient(90deg,var(--bg),transparent);width:40px;height:auto;top:0;bottom:0}
     .strip-wrap::after{background:linear-gradient(270deg,var(--bg),transparent);width:40px;height:auto;top:0;bottom:0}
-    .strip{flex-direction:row;height:auto;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:6px calc(50vw - 70px) 14px}
+    .strip{flex-direction:row;height:auto;gap:10px;overflow-x:auto;overflow-y:hidden;padding:6px calc(50vw - 70px) 14px}
     .hero-chip{width:140px}
     .strip-arrow.l{top:50%;left:6px;transform:translateY(-50%)}
     .strip-arrow.r{bottom:50%;top:auto;left:auto;right:6px;transform:translateY(50%)}
@@ -463,8 +463,11 @@ async function init(){
 let suppressScroll=false,suppressTimer=null;
 function axisV(strip){return getComputedStyle(strip).flexDirection.startsWith('column')}
 function centerScrollFor(strip,el){
-  if(axisV(strip))return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
+  if(axisV(strip))return el.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;
   return el.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;
+}
+function centerScrollForV(strip,el){
+  return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
 }
 function nearestChipEl(strip){
   const v=axisV(strip);
@@ -477,7 +480,7 @@ function nearestChipEl(strip){
   }
   return best;
 }
-/* перетаскивание мышью с инерцией (на тач — нативный скролл со snap) */
+/* перетаскивание мышью с инерцией (на тач — нативный скролл) */
 function makeDragScroller(strip){
   let down=false,xy=0,startS=0,vel=0,lastX=0,lastT=0,moved=false;
   strip.addEventListener('pointerdown',e=>{
@@ -504,21 +507,16 @@ function makeDragScroller(strip){
   window.addEventListener('pointerup',()=>{
     if(!down)return;
     down=false;
-    const v=axisV(strip);
-    const settle=()=>{
-      const target=nearestChipEl(strip);
-      if(v)strip.scrollTo({top:centerScrollFor(strip,target),behavior:'smooth'});
-      else strip.scrollTo({left:centerScrollFor(strip,target),behavior:'smooth'});
-    };
+    // инерция затухает сама, без прищёлкивания — прокрутка не меняет героя
     let velv=-vel*16;
     if(Math.abs(velv)>3){
       (function fling(){
         velv*=0.94;
-        if(Math.abs(velv)<1.2){settle();return}
-        if(v)strip.scrollTop+=velv;else strip.scrollLeft+=velv;
+        if(Math.abs(velv)<1.2)return;
+        if(axisV(strip))strip.scrollTop+=velv;else strip.scrollLeft+=velv;
         requestAnimationFrame(fling);
       })();
-    }else settle();
+    }
   });
   strip.addEventListener('click',e=>{
     if(moved){e.stopPropagation();e.preventDefault();moved=false}
@@ -599,22 +597,13 @@ function makeHScroller(el,wrap){
 }
 const bScroller=makeHScroller(document.getElementById('bswitch'),document.querySelector('.bswitch-wrap'));
 
-function onStripScroll(){
-  if(suppressScroll)return;
-  requestAnimationFrame(()=>{
-    if(suppressScroll)return;
-    const chip=nearestChipEl(document.getElementById('strip'));
-    if(!chip)return;
-    const id=+chip.dataset.id;
-    if(id!==currentHero)selectHero(id,{});
-  });
-}
+/* выбор героя — только клик по карточке или стрелкам; прокрутка не меняет героя */
 function centerChipSmooth(chip){
   const strip=document.getElementById('strip');
-  suppressScroll=true;
-  clearTimeout(suppressTimer);
-  suppressTimer=setTimeout(()=>suppressScroll=false,1100);
-  strip.scrollTo({left:centerScrollFor(strip,chip),behavior:'smooth'});
+  strip.scrollTo({left:centerScrollFor(strip,chip),top:centerScrollForV(strip,chip),behavior:'smooth'});
+}
+function centerScrollForV(strip,el){
+  return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
 }
 function stepHero(dir){
   const strip=document.getElementById('strip');
@@ -636,8 +625,6 @@ function renderStrip(){
     strip.appendChild(el);
   }
   makeDragScroller(strip);
-  strip.addEventListener('scroll',onStripScroll,{passive:true});
-  strip.addEventListener('scrollend',()=>suppressScroll=false);
   document.getElementById('stripL').onclick=()=>stepHero(-1);
   document.getElementById('stripR').onclick=()=>stepHero(1);
   // стрелки смотрят по направлению ленты: ↑↓ вертикально, ←→ горизонтально
