@@ -901,11 +901,20 @@ addEventListener('resize',()=>{
 });
 
 /* ---------- порядок прокачки скиллов ---------- */
+const orderCache={};
 async function loadOrder(heroId){
-  const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=20&min_average_badge=${ETERNUS_BADGE}`,null);
-  if(!Array.isArray(r)||!r.length)throw new Error('no order');
-  r.sort((a,b)=>b.matches-a.matches);
-  return r[0];
+  if(orderCache[heroId])return orderCache[heroId];
+  for(const t of TIERS){
+    const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=20`+(t.b?'&min_average_badge='+t.b:''),null);
+    if(Array.isArray(r)&&r.length){
+      r.sort((a,b)=>b.matches-a.matches);
+      const top=r[0];
+      top.label=t.b===100?'по статистике матчей Eternus':(t.b?'по статистике близких к Eternus рангов':'по статистике всех рангов');
+      orderCache[heroId]=top;
+      return top;
+    }
+  }
+  throw new Error('no order');
 }
 /* ряд иконок прокачки: ids — последовательность скиллов */
 function renderOrder(ids,meta){
@@ -926,28 +935,45 @@ function renderOrder(ids,meta){
   sweepLoaded();
 }
 function renderOrderStats(top){
-  const total=top.matches;
   const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
-  renderOrder(top.abilities,`полная раскачка по статистике матчей Eternus · винрейт ${wr}%`);
+  renderOrder(top.abilities,`полная раскачка ${top.label} · винрейт ${wr}%`);
+}
 }
 
-/* ---------- контрпики (винрейт только с матчей ранга Eternus) ---------- */
+/* ---------- контрпики: уровни выборки от Eternus вниз ---------- */
 const ETERNUS_BADGE=100;
+const TIERS=[
+  {b:100,label:'матчи ранга Eternus'},
+  {b:90,label:'матчи ранга Eternus и близких'},
+  {b:80,label:'матчи высоких рангов'},
+  {b:null,label:'матчи всех рангов'}
+];
+const counterCache={};
 async function loadCounters(heroId){
-  const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}&min_average_badge=${ETERNUS_BADGE}`,null);
-  if(!Array.isArray(r)||!r.length)throw new Error('no data');
-  const agg=new Map();
-  for(const x of r){
-    if(x.hero_id!==heroId)continue; // API возвращает все пары — берём только матчи этого героя
-    const a=agg.get(x.enemy_hero_id)||{wins:0,m:0};
-    a.wins+=x.wins;a.m+=x.matches_played;
-    agg.set(x.enemy_hero_id,a);
+  if(counterCache[heroId])return counterCache[heroId];
+  let best=null;
+  for(const t of TIERS){
+    const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}`+(t.b?'&min_average_badge='+t.b:''),null);
+    if(!Array.isArray(r)||!r.length)continue;
+    const agg=new Map();
+    for(const x of r){
+      if(x.hero_id!==heroId)continue; // API возвращает все пары — берём матчи этого героя
+      const a=agg.get(x.enemy_hero_id)||{wins:0,m:0};
+      a.wins+=x.wins;a.m+=x.matches_played;
+      agg.set(x.enemy_hero_id,a);
+    }
+    const list=[...agg.entries()]
+      .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
+      .filter(x=>x.m>=300&&HEROES.some(h=>h.id===x.id));
+    list.sort((a,b)=>a.wr-b.wr);
+    if(list.length>=10){
+      counterCache[heroId]={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label};
+      return counterCache[heroId];
+    }
+    if(!best&&list.length){best={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label+' (мало данных)'}}
   }
-  const list=[...agg.entries()]
-    .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
-    .filter(x=>x.m>=500&&HEROES.some(h=>h.id===x.id));
-  list.sort((a,b)=>a.wr-b.wr);
-  return {hard:list.slice(0,5),easy:list.slice(-5).reverse()};
+  if(best){counterCache[heroId]=best;return best}
+  throw new Error('no data');
 }
 function counterChip(x,cls){
   const h=HEROES.find(h=>h.id===x.id);
@@ -967,7 +993,7 @@ function renderCounters({hard,easy}){
   let any=false;
   hard.forEach(x=>{const c=counterChip(x,'bad');if(c){hardRow.appendChild(c);any=true}});
   easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
-  document.getElementById('counterMeta').textContent='матчи ранга Eternus · клик откроет героя';
+  document.getElementById('counterMeta').textContent=(data.label||'')+' · клик откроет героя';
   card.style.display=any?'block':'none';
   sweepLoaded();
 }
