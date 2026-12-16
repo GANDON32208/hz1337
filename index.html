@@ -11,11 +11,13 @@
     --bg:#f4f4f3; --card:#ffffff; --ink:#111111; --muted:#6b6b6b; --line:#e4e4e2;
     --accent:#e8400d; --weapon:#e05c4a; --vitality:#5cb87a; --spirit:#a06ee0;
     --hover:#f0f0ee; --soft:#fafafa; --btn-bg:#111111; --btn-fg:#ffffff; --ink2:#333333;
+    --bgfade:rgba(244,244,243,.92);
     --radius:14px;
   }
   html[data-theme="dark"]{
     --bg:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#30363d;
     --hover:#21262d; --soft:#1c2129; --btn-bg:#e6edf3; --btn-fg:#0d1117; --ink2:#c9d1d9;
+    --bgfade:rgba(10,14,20,.92);
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -56,11 +58,15 @@
   .hero-filter:focus{border-color:var(--ink)}
   .hero-filter::placeholder{color:var(--muted)}
 
-  /* hero slider (Apple-style, вертикальный на десктопе) */
+  /* фон страницы под арт выбранного героя */
+  .page-bg{position:fixed;inset:-70px;z-index:-2;pointer-events:none;opacity:0;transition:opacity .8s ease}
+  .page-bg.on{opacity:1}
+  .page-bg img{width:100%;height:100%;object-fit:cover;filter:blur(44px) saturate(1.25) brightness(.92);transform:scale(1.1);opacity:.15;transition:opacity .5s}
+  html[data-theme="light"] .page-bg img{opacity:.09}
   .strip-wrap{position:sticky;top:14px;height:calc(100vh - 28px)}
   .strip-wrap::before,.strip-wrap::after{content:'';position:absolute;left:0;right:0;height:70px;z-index:1;pointer-events:none}
-  .strip-wrap::before{top:0;background:linear-gradient(180deg,var(--bg),transparent)}
-  .strip-wrap::after{bottom:0;background:linear-gradient(0deg,var(--bg),transparent)}
+  .strip-wrap::before{top:0;background:linear-gradient(180deg,var(--bgfade),transparent)}
+  .strip-wrap::after{bottom:0;background:linear-gradient(0deg,var(--bgfade),transparent)}
   .strip{display:flex;flex-direction:column;gap:14px;height:100%;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;padding:calc(50vh - 75px) 2px;scrollbar-width:none;cursor:grab}
   .strip::-webkit-scrollbar{display:none}
   .strip.dragging{cursor:grabbing;scroll-snap-type:none}
@@ -238,6 +244,7 @@
 </style>
 </head>
 <body>
+<div class="page-bg" id="pageBg"><img id="pageBgImg" alt=""></div>
 <div class="wrap">
   <header>
     <div class="logo"><span class="dot"></span>hz1337 <span>/ Deadlock билды</span></div>
@@ -664,6 +671,7 @@ async function selectHero(id,opts){
   document.getElementById('heroImg').style.objectPosition=h.bg?'center 30%':'center 12%';
   document.getElementById('heroFigure').src=h.img||'';
   document.getElementById('heroFigure').style.opacity=(h.img||h.bg)?'':'0';
+  setHeroPageBg(h.bg||h.img);
   document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
@@ -1146,6 +1154,18 @@ function moveTip(e){
   tipEl.style.top=Math.max(8,y)+'px';
 }
 function hideTip(){if(tipEl)tipEl.style.display='none'}
+
+/* фон страницы — размытый арт героя */
+function setHeroPageBg(url){
+  const layer=document.getElementById('pageBg');
+  const img=document.getElementById('pageBgImg');
+  if(!layer||!img)return;
+  if(!url){layer.classList.remove('on');return}
+  layer.classList.remove('on');
+  const tmp=new Image();
+  tmp.onload=()=>{img.src=url;layer.classList.add('on')};
+  tmp.src=url;
+}
 
 /* параллакс: персонаж и фон плавно следуют за курсором (rAF-лерп, без рывков) */
 (function(){
