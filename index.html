@@ -19,7 +19,25 @@
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+  body{background:#0a0e14;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+  html[data-theme="dark"] body{
+    background:
+      radial-gradient(1100px 750px at 88% -12%, rgba(232,64,13,.10), transparent 62%),
+      radial-gradient(950px 700px at -12% 112%, rgba(88,140,255,.09), transparent 60%),
+      radial-gradient(1000px 650px at 50% 45%, rgba(26,36,52,.55), transparent 72%),
+      #0a0e14;
+  }
+  html[data-theme="light"] body{
+    background:
+      radial-gradient(1100px 750px at 88% -12%, rgba(232,64,13,.06), transparent 62%),
+      radial-gradient(950px 700px at -12% 112%, rgba(120,90,255,.05), transparent 60%),
+      #f4f4f3;
+  }
+  /* плёночное зерно поверх фона */
+  body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.045;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='0.7'/></svg>");
+    background-size:180px 180px}
+  .wrap{position:relative;z-index:1}
   a{color:inherit}
   .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 
