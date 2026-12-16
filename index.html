@@ -10,11 +10,16 @@
   :root{
     --bg:#f4f4f3; --card:#ffffff; --ink:#111111; --muted:#6b6b6b; --line:#e4e4e2;
     --accent:#e8400d; --weapon:#e05c4a; --vitality:#5cb87a; --spirit:#a06ee0;
+    --hover:#f0f0ee; --soft:#fafafa; --btn-bg:#111111; --btn-fg:#ffffff;
     --radius:14px;
+  }
+  html[data-theme="dark"]{
+    --bg:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#30363d;
+    --hover:#21262d; --soft:#1c2129; --btn-bg:#e6edf3; --btn-fg:#0d1117;
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
   a{color:inherit}
   .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 
@@ -25,6 +30,13 @@
   .logo span{color:var(--muted);font-weight:500}
   header .gh{font-size:14px;color:var(--muted);text-decoration:none;border:1px solid var(--line);padding:8px 14px;border-radius:999px;background:var(--card);transition:.2s}
   header .gh:hover{color:var(--ink);border-color:#c9c9c6}
+  .theme-btn{cursor:pointer;font-size:15px;line-height:1}
+
+  /* hero search */
+  .filter-row{margin-top:2px}
+  .hero-filter{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;width:min(280px,100%);outline:none;font-family:inherit;transition:.2s}
+  .hero-filter:focus{border-color:var(--ink)}
+  .hero-filter::placeholder{color:var(--muted)}
 
   /* hero strip (carousel) */
   .strip-wrap{position:relative;margin-top:6px}
@@ -58,7 +70,7 @@
   .sec-title small{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px}
   .skill-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   .skill{position:relative;width:52px}
-  .skill .step{position:absolute;top:-6px;left:-6px;z-index:2;background:var(--ink);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+  .skill .step{position:absolute;top:-6px;left:-6px;z-index:2;background:var(--ink);color:var(--btn-fg);font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 3px}
   .skill img{width:52px;height:52px;border-radius:10px;border:1px solid var(--line);background:#0d0d0d;display:block}
   .skill:hover img{border-color:var(--ink)}
   .skill .cap{font-size:9px;color:var(--muted);margin-top:4px;text-align:center;line-height:1.25;height:23px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;word-break:break-word}
@@ -68,26 +80,33 @@
   .build-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
   .build-head .name{font-size:15px;font-weight:700;line-height:1.35}
   .build-head .meta{font-size:12px;color:var(--muted);margin-top:2px}
-  .cta{display:block;width:100%;margin-top:14px;padding:13px 16px;border:none;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
-  .cta:hover{background:var(--accent)}
+  .cta{display:block;width:100%;margin-top:14px;padding:13px 16px;border:none;border-radius:10px;background:var(--btn-bg);color:var(--btn-fg);font-size:14px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
+  .cta:hover{background:var(--accent);color:#fff}
   .cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;margin-top:8px;text-align:center;text-decoration:none}
-  .cta.ghost:hover{border-color:var(--ink);background:transparent}
+  .cta.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
+
+  /* build switcher */
+  .bswitch{display:flex;gap:6px;overflow-x:auto;margin-top:14px;padding-bottom:2px;scrollbar-width:none}
+  .bswitch::-webkit-scrollbar{display:none}
+  .bswitch button{flex:0 0 auto;max-width:230px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.15s}
+  .bswitch button:hover{color:var(--ink);border-color:#c9c9c6}
+  .bswitch button.active{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
 
   /* hovered item description box */
-  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:#fafafa;min-height:120px}
+  .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);min-height:120px}
   .desc-box .row1{display:flex;align-items:center;gap:10px}
   .desc-box img{width:44px;height:44px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d}
   .desc-box .nm{font-weight:700;font-size:15px}
   .desc-box .sub{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .tag{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff}
-  .tag.weapon{background:var(--weapon)} .tag.vitality{background:var(--vitality)} .tag.spirit{background:var(--spirit)} .tag.t{background:var(--ink)}
+  .tag.weapon{background:var(--weapon)} .tag.vitality{background:var(--vitality)} .tag.spirit{background:var(--spirit)} .tag.t{background:var(--ink);color:var(--btn-fg)}
   .desc-box .txt{margin-top:10px;font-size:13.5px;line-height:1.55;color:#333;white-space:pre-line}
 
   /* item groups */
   .igroup{margin-top:18px}
   .igroup .cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line)}
   .item{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:10px;cursor:pointer;transition:background .15s}
-  .item:hover,.item.sel{background:#f0f0ee}
+  .item:hover,.item.sel{background:var(--hover)}
   .item img{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:#0d0d0d;flex:0 0 auto}
   .item .in{flex:1;min-width:0}
   .item .n{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -105,8 +124,15 @@
 <div class="wrap">
   <header>
     <div class="logo"><span class="dot"></span>hz1337 <span>/ Deadlock билды</span></div>
-    <a class="gh" href="https://github.com/GANDON32208/hz1337" target="_blank" rel="noopener">GitHub</a>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="gh theme-btn" id="themeBtn" aria-label="Переключить тему">🌙</button>
+      <a class="gh" href="https://github.com/GANDON32208/hz1337" target="_blank" rel="noopener">GitHub</a>
+    </div>
   </header>
+
+  <div class="filter-row">
+    <input class="hero-filter" id="heroFilter" type="search" placeholder="Поиск героя…" autocomplete="off" spellcheck="false">
+  </div>
 
   <div class="strip-wrap">
     <button class="strip-arrow l" id="stripL" aria-label="назад">←</button>
@@ -136,6 +162,7 @@
           <div class="meta" id="buildMeta"></div>
         </div>
       </div>
+      <div class="bswitch" id="bswitch"></div>
       <div class="desc-box" id="descBox">
         <div class="row1">
           <img id="dImg" src="" alt="" style="visibility:hidden">
@@ -147,7 +174,7 @@
         <div class="txt" id="dTxt">Здесь появится описание предмета из игры.</div>
       </div>
       <button class="cta" id="copyBtn">Скопировать предметы билда</button>
-      <a class="cta ghost" id="srcLink" href="#" target="_blank" rel="noopener">Открыть билд на deadlock-api</a>
+      <button class="cta ghost" id="copyIdBtn" title="ID билда из игрового редактора">Скопировать ID билда</button>
       <div id="itemList"></div>
       <div class="loading" id="listLoading">Загрузка данных игры…</div>
     </div>
@@ -155,7 +182,7 @@
 
   <footer>
     Данные подтягиваются живьём с <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>
-    (иконки Valve / Deadlock API). Билд — самый популярный валидный билд из игры; порядок скиллов — по статистике последних матчей.
+    (иконки Valve / Deadlock API). Билды — самые популярные билды из игры, переключаются списком у заголовка; порядок скиллов — по статистике последних матчей.
     <br>Сайт: <a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> ·
     <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a>
   </footer>
@@ -169,6 +196,20 @@ let currentHero=null, currentBuild=null, currentOrder=[];
 
 function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k));if(v&&Date.now()-v.t<CACHE_TTL)return v.d}catch(e){}return null}
 function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k,JSON.stringify({t:Date.now(),d}))}catch(e){}}
+
+/* ---------- тема ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  const b=document.getElementById('themeBtn');
+  if(b)b.textContent=t==='dark'?'☀️':'🌙';
+  try{localStorage.setItem('hz1337:theme',t)}catch(e){}
+}
+(function(){
+  let t=null;try{t=localStorage.getItem('hz1337:theme')}catch(e){}
+  if(!t)t=(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
+  applyTheme(t);
+  document.getElementById('themeBtn').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+})();
 
 async function jget(url,cacheKey){
   const c=cacheKey&&cacheGet(cacheKey);
@@ -255,6 +296,19 @@ function renderStrip(){
 }
 function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:null}
 
+/* ---------- поиск по героям ---------- */
+function filterHeroes(q){
+  q=q.trim().toLowerCase();
+  let first=null;
+  document.querySelectorAll('.hero-chip').forEach(c=>{
+    const h=HEROES.find(x=>x.id==c.dataset.id);
+    const show=!q||h.name.toLowerCase().includes(q);
+    c.style.display=show?'':'none';
+    if(show&&!first)first=h;
+  });
+  return first;
+}
+
 /* ---------- выбор героя ---------- */
 async function selectHero(id,pushHash){
   if(currentHero===id)return;
@@ -276,28 +330,60 @@ async function selectHero(id,pushHash){
   itemList.innerHTML='';listLoading.style.display='block';listLoading.textContent='Загрузка билда…';
   document.getElementById('buildName').textContent='Билд';
   document.getElementById('buildMeta').textContent='';
+  document.getElementById('bswitch').innerHTML='';
 
-  const [build,order]=await Promise.allSettled([loadBuild(id),loadOrder(id)]);
+  const [builds,order]=await Promise.allSettled([loadBuilds(id),loadOrder(id)]);
   if(order.status==='fulfilled')renderOrder(order.value);
   else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
-  if(build.status==='fulfilled')renderBuild(build.value);
+  if(builds.status==='fulfilled'&&builds.value.length){
+    heroBuilds=builds.value;
+    renderBuildSwitcher();
+    renderBuild(heroBuilds[0]);
+  }
   else{listLoading.style.display='block';listLoading.innerHTML='<span class="err">Билд не найден. Попробуй другого героя.</span>'}
 }
 
-/* ---------- популярный билд из игры ---------- */
-async function loadBuild(heroId){
-  const r=await jget(`${API}/v1/builds?hero_id=${heroId}&sort_by=favorites&sort_direction=desc&only_latest=true&limit=15`,null);
+/* ---------- популярные билды из игры ---------- */
+let heroBuilds=[];
+async function loadBuilds(heroId){
+  const r=await jget(`${API}/v1/builds?hero_id=${heroId}&sort_by=favorites&sort_direction=desc&only_latest=true&limit=20`,null);
   const ok=r.filter(b=>/[A-Za-z]{3}/.test(b.hero_build.name)&&/[A-Za-z]/.test(b.hero_build.description||''));
-  return (ok[0]||r[0])||null;
+  return (ok.length?ok:r).slice(0,6);
+}
+function renderBuildSwitcher(){
+  const sw=document.getElementById('bswitch');
+  sw.innerHTML='';
+  heroBuilds.forEach((b,i)=>{
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.textContent=b.hero_build.name.trim();
+    btn.title=b.hero_build.name;
+    btn.onclick=()=>renderBuild(b);
+    sw.appendChild(btn);
+  });
+}
+function markBuild(data){
+  const sw=document.getElementById('bswitch');
+  [...sw.children].forEach((btn,i)=>btn.classList.toggle('active',heroBuilds[i]===data));
 }
 function renderBuild(data){
   if(!data){document.getElementById('listLoading').innerHTML='<span class="err">Билд не найден.</span>';return}
   currentBuild=data;
+  markBuild(data);
   const b=data.hero_build;
   document.getElementById('buildName').textContent=b.name.length>60?b.name.slice(0,60)+'…':b.name;
   const up=new Date((b.last_updated_timestamp||0)*1000);
-  document.getElementById('buildMeta').textContent='из игры · обновлён '+up.toLocaleDateString('ru-RU');
-  document.getElementById('srcLink').href=`${API}/v1/builds/${b.hero_id}/${b.hero_build_id}`;
+  const fav=data.num_favorites?(' · ❤ '+data.num_favorites):'';
+  document.getElementById('buildMeta').innerHTML=
+    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+
+    ' · <a href="'+API+'/v1/builds/'+b.hero_id+'/'+b.hero_build_id+'" target="_blank" rel="noopener" style="color:inherit">JSON</a>';
+  document.getElementById('copyIdBtn').textContent='Скопировать ID билда: '+b.hero_build_id;
+  document.getElementById('copyIdBtn').onclick=()=>{
+    navigator.clipboard.writeText(String(b.hero_build_id)).then(()=>{
+      const btn=document.getElementById('copyIdBtn');const t=btn.textContent;
+      btn.textContent='ID скопирован ✓';setTimeout(()=>btn.textContent=t,1200);
+    });
+  };
   document.getElementById('listLoading').style.display='none';
 
   const list=document.getElementById('itemList');
@@ -376,6 +462,11 @@ function renderOrder(top){
 }
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+document.getElementById('heroFilter').addEventListener('input',e=>filterHeroes(e.target.value));
+document.getElementById('heroFilter').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const f=filterHeroes(e.target.value);if(f)selectHero(f.id,true);e.target.blur()}
+});
 
 init().catch(e=>{
   document.getElementById('listLoading').innerHTML='<span class="err">Не удалось загрузить данные: '+escapeHtml(e.message)+'</span>';
