@@ -192,6 +192,21 @@ function cleanDesc(html){
 }
 
 const SLOT_RU={weapon:'Оружие',vitality:'Жизненная сила',spirit:'Дух'};
+
+/* для статовых предметов без текста — собрать описание из статов */
+function autoDesc(it){
+  const loc=(it.tooltip_sections||[]).flatMap(s=>s.section_attributes||[]).map(a=>a.loc_string).filter(Boolean);
+  if(loc.length){
+    const s=cleanDesc(loc.join(' '));
+    if(s)return s;
+  }
+  const skip=/cooldown|duration|castrange|targetlimit|castdelay|channeltime|postcast|charges|betweencharge|movespeed|resourcecost|abilityresource/i;
+  const parts=Object.entries(it.properties||{})
+    .filter(([k,p])=>p&&p.label&&p.value!=null&&String(p.value)!=='0'&&!skip.test(k))
+    .map(([k,p])=>'+'+p.value+(p.postfix||'')+' '+p.label);
+  return parts.join(', ')||'Статовый предмет: наведись, чтобы увидеть статы в игре.';
+}
+
 function tagFor(it){
   const slot=it&&it.item_slot_type;
   const tier=it&&it.item_tier?('Т'+it.item_tier):'';
@@ -207,7 +222,7 @@ async function init(){
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
       small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small)}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  const items=await jget(API+'/v1/assets/items','items');
+  const items=await jget(API+'/v1/assets/items','items_v2');
   ITEMS={}; ABILITIES={};
   for(const it of items){
     if(it.type==='ability'&&it.hero!=null){
@@ -215,7 +230,7 @@ async function init(){
     }else if(it.type==='upgrade'){
       ITEMS[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
         slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
-        desc:cleanDesc(it.description&&it.description.desc||it.description||'')};
+        desc:cleanDesc(it.description&&it.description.desc||it.description||'')||autoDesc(it)};
     }
   }
   renderStrip();
