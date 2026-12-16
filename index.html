@@ -269,7 +269,7 @@
 
   <footer>
     Данные подтягиваются живьём с <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>
-    (иконки Valve / Deadlock API). Предметы и раскачка скиллов — из самого билда (переключается списком у заголовка); описания — на русском из локализации игры; контрпики — по статистике последних матчей.
+    (иконки Valve / Deadlock API). Предметы и раскачка скиллов — из билда; билды — самые используемые топ-игроками региона Европа; контрпики — по статистике последних матчей.
     <br>Сайт: <a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> ·
     <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a>
   </footer>
@@ -629,12 +629,47 @@ async function selectHero(id,opts){
   else{listLoading.style.display='block';listLoading.innerHTML='<span class="err">Билд не найден. Попробуй другого героя.</span>'}
 }
 
-/* ---------- популярные билды из игры ---------- */
+/* ---------- популярные билды (Европа: топ-игроки) ---------- */
 let heroBuilds=[];
+const euBuildCache={};
 async function loadBuilds(heroId){
-  const r=await jget(`${API}/v1/builds?hero_id=${heroId}&sort_by=favorites&sort_direction=desc&only_latest=true&limit=20`,null);
-  const ok=r.filter(b=>/[A-Za-z]{3}/.test(b.hero_build.name)&&/[A-Za-z]/.test(b.hero_build.description||''));
-  return (ok.length?ok:r).slice(0,6);
+  if(euBuildCache[heroId])return euBuildCache[heroId];
+  let result=null;
+  try{
+    // топ-игроки Европы на этом герое
+    const lb=await jget(`${API}/v1/leaderboard/Europe/${heroId}`,null);
+    const ids=(lb.entries||[]).flatMap(e=>e.possible_account_ids||[]).slice(0,60);
+    if(ids.length){
+      // какие билды они чаще всего используют
+      const st=await jget(`${API}/v1/analytics/hero-build-stats/${heroId}?account_ids=${ids.join(',')}&bucket=no_bucket&min_matches=3`,null);
+      const agg=new Map();
+      for(const x of st){
+        const a=agg.get(x.hero_build_id)||{m:0,w:0};
+        a.m+=x.matches;a.w+=x.wins;
+        agg.set(x.hero_build_id,a);
+      }
+      const top=[...agg.entries()].map(([bid,a])=>({bid,m:a.m,wr:a.w/Math.max(1,a.m)}))
+        .sort((a,b)=>b.m-a.m).slice(0,5);
+      if(top.length){
+        const loaded=await Promise.all(top.map(t=>
+          fetch(`${API}/v1/builds/${heroId}/${t.bid}`)
+            .then(r=>r.json())
+            .then(d=>d&&d.hero_build?{hero_build:d.hero_build,num_favorites:d.num_favorites,eu:{m:t.m,wr:Math.round(100*t.wr)}}:null)
+            .catch(()=>null)
+        ));
+        const valid=loaded.filter(Boolean);
+        if(valid.length)result=valid;
+      }
+    }
+  }catch(e){console.warn('EU билды не загрузились, фолбэк:',e)}
+  if(!result){
+    // фолбэк: самые залайканые билды
+    const r=await jget(`${API}/v1/builds?hero_id=${heroId}&sort_by=favorites&sort_direction=desc&only_latest=true&limit=20`,null);
+    const ok=r.filter(b=>/[A-Za-z]{3}/.test(b.hero_build.name)&&/[A-Za-z]/.test(b.hero_build.description||''));
+    result=(ok.length?ok:r).slice(0,6);
+  }
+  euBuildCache[heroId]=result;
+  return result;
 }
 function renderBuildSwitcher(){
   const sw=document.getElementById('bswitch');
@@ -677,8 +712,9 @@ function renderBuild(data){
   document.getElementById('buildName').textContent=b.name.length>60?b.name.slice(0,60)+'…':b.name;
   const up=new Date((b.last_updated_timestamp||0)*1000);
   const fav=data.num_favorites?(' · ❤ '+data.num_favorites):'';
+  const eu=data.eu?` · Европа: ${data.eu.m} матчей у топ-игроков, винрейт ${data.eu.wr}%`:'';
   document.getElementById('buildMeta').innerHTML=
-    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+
+    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+eu+
     ' · <a href="'+API+'/v1/builds/'+b.hero_id+'/'+b.hero_build_id+'" target="_blank" rel="noopener" style="color:inherit">JSON</a>';
   document.getElementById('copyIdBtn').textContent='Скопировать ID билда: '+b.hero_build_id;
   document.getElementById('copyIdBtn').onclick=()=>{
@@ -901,6 +937,7 @@ async function loadCounters(heroId){
   if(!Array.isArray(r)||!r.length)throw new Error('no data');
   const agg=new Map();
   for(const x of r){
+    if(x.hero_id!==heroId)continue; // API возвращает все пары — берём только матчи этого героя
     const a=agg.get(x.enemy_hero_id)||{wins:0,m:0};
     a.wins+=x.wins;a.m+=x.matches_played;
     agg.set(x.enemy_hero_id,a);
