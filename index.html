@@ -463,7 +463,7 @@ async function init(){
 let suppressScroll=false,suppressTimer=null;
 function axisV(strip){return getComputedStyle(strip).flexDirection.startsWith('column')}
 function centerScrollFor(strip,el){
-  if(axisV(strip))return el.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;
+  if(axisV(strip))return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
   return el.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;
 }
 function centerScrollForV(strip,el){
