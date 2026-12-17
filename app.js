@@ -574,10 +574,6 @@ function renderBuild(data){
   const up=new Date((b.last_updated_timestamp||0)*1000);
   const fav=data.num_favorites?(' · ❤ '+data.num_favorites):'';
   const eu=data.eu?` · Европа: ${data.eu.m} матчей у топ-игроков, винрейт ${data.eu.wr}%`:'';
-  const sum=costSum?(' · сумма билда $'+costSum.toLocaleString('ru-RU')):'';
-  document.getElementById('buildMeta').innerHTML=
-    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+sum+eu+
-    ' · <a href="'+API+'/v1/builds/'+b.hero_id+'/'+b.hero_build_id+'" target="_blank" rel="noopener" style="color:inherit">JSON</a>';
   document.getElementById('copyIdBtn').textContent='Скопировать ID билда: '+b.hero_build_id;
   document.getElementById('copyIdBtn').onclick=()=>{
     navigator.clipboard.writeText(String(b.hero_build_id)).then(()=>{
@@ -640,6 +636,11 @@ function renderBuild(data){
   // сразу показать первый предмет
   const first=list.querySelector('.item');
   if(first)selectItem(first);
+  // мета после подсчёта суммы предметов
+  const sum=costSum?(' · сумма билда $'+costSum.toLocaleString('ru-RU')):'';
+  document.getElementById('buildMeta').innerHTML=
+    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+sum+eu+
+    ' · <a href="'+API+'/v1/builds/'+b.hero_id+'/'+b.hero_build_id+'" target="_blank" rel="noopener" style="color:inherit">JSON</a>';
   sweepLoaded();
 }
 
