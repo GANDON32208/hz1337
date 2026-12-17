@@ -761,7 +761,7 @@ function renderHeroRanks(heroId){
       row.appendChild(el);
       // счётчик как у основного винрейта — с каскадной задержкой по рангам
       const rvEl=el.querySelector('.rv');
-      const from=Math.max(0,wr-10), t0=performance.now()+idx*70, dur=700;
+      const from=Math.max(0,wr-12), t0=performance.now()+idx*100, dur=1500;
       (function tick(now){
         const p=Math.min(1,Math.max(0,(now-t0)/dur)), e=1-Math.pow(1-p,3);
         rvEl.textContent=Math.round(from+(wr-from)*e);
@@ -779,7 +779,7 @@ function renderHeroRanks(heroId){
       // счётчик: цифры накручиваются до значения
       const label='Винрейт ';
       const suffix='% · '+fmtMatches(totalM)+' матчей';
-      const from=Math.max(0,ovr-12), t0=performance.now(), dur=900;
+      const from=Math.max(0,ovr-14), t0=performance.now(), dur=1700;
       (function tick(now){
         const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
         hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
