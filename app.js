@@ -1,6 +1,6 @@
 const API='https://api.deadlock-api.com';
 const CACHE_TTL=12*60*60*1000;
-const CACHE_V='cv1'; // единая версия формата кеша — бампать при изменении структуры
+const CACHE_V='cv2'; // единая версия формата кеша — бампать при изменении структуры
 
 async function loadHeroes(){
   const c=cacheGet('heroes');
@@ -10,7 +10,8 @@ async function loadHeroes(){
     .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
       bg:h.images&&(h.images.background_image_webp||h.images.background_image),
-      small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small)}))
+      small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
+      sigs:h.items?[h.items.signature1,h.items.signature2,h.items.signature3,h.items.signature4].filter(Boolean):[]}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   cacheSet('heroes',mapped);
   return mapped;
@@ -26,14 +27,20 @@ async function loadItems(){
   ]);
   const ruMap=new Map(ru.map(x=>[x.id,x]));
   const out={items:{},abilities:{}};
+  ABILITY_BY_CLASS={};PROPS={};
   for(const it of en){
     const ruIt=ruMap.get(it.id);
     const ruDesc=cleanDesc(ruIt&&ruIt.description&&(ruIt.description.desc||ruIt.description)||'');
+    // словарь русских подписей свойств (для узлов улучшений)
+    const pr=it.properties||{};
+    for(const k in pr)if(pr[k]&&pr[k].label&&!PROPS[k])PROPS[k]={label:pr[k].label,postfix:pr[k].postfix||''};
     if(it.type==='ability'&&it.hero!=null){
+      if(it.class_name)ABILITY_BY_CLASS[it.class_name]=it.id;
       out.abilities[it.id]={name:(ruIt&&ruIt.name)||it.name,img:it.image_webp||it.image,
         desc:ruDesc||cleanDesc(it.description&&it.description.desc||''),
         cd:it.properties&&it.properties.AbilityCooldown?it.properties.AbilityCooldown.value:null,
-        dur:it.properties&&it.properties.AbilityDuration?it.properties.AbilityDuration.value:null};
+        dur:it.properties&&it.properties.AbilityDuration?it.properties.AbilityDuration.value:null,
+        upg:(it.upgrades||[]).map(u=>(u.property_upgrades||[]).map(p=>({n:p.name,b:p.bonus})))};
     }else if(it.type==='upgrade'){
       out.items[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
         slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
@@ -43,6 +50,10 @@ async function loadItems(){
   cacheSet('items_slim_v2',out);
   return out;
 }
+
+/* подписи свойств улучшений: из API + запасные русские */
+let ABILITY_BY_CLASS={},PROPS={};
+const FALLBACK_PROPS={AbilityCooldown:'Перезарядка',AbilityDuration:'Длительность',SlowPercent:'Замедление',SlowDuration:'Длительность замедления',StunDuration:'Длительность оглушения',WeaponDamageBonus:'Урон оружия',BonusHealth:'Здоровье',TechPower:'Мощь спирита',BulletArmorDamageReduction:'Сопротивление пулям',SpellArmorDamageReduction:'Сопротивление спириту',MoveSpeed:'Скорость бега',AbilityCharges:'Заряды',MaxCharges:'Максимум зарядов'};
 
 let ITEMS=null, ABILITIES=null, HEROES=null;
 let currentHero=null, currentBuild=null;
@@ -358,6 +369,7 @@ async function selectHero(id,opts){
   document.getElementById('dTxt').textContent='Здесь появится описание предмета из игры.';
   txtFades();
   document.getElementById('counterCard').style.display='none';
+  document.getElementById('abilCard').style.display='none';
   document.getElementById('rankCard').style.display='none';
   document.getElementById('heroWr').style.display='none';
   hideTip();
@@ -366,6 +378,7 @@ async function selectHero(id,opts){
   if(order.status==='fulfilled')renderOrderStats(order.value);
   else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
   if(counters.status==='fulfilled')renderCounters(counters.value);
+  renderAbilities(id);
   renderHeroRanks(id);
   if(builds.status==='fulfilled'&&builds.value.length){
     heroBuilds=builds.value;
@@ -798,6 +811,42 @@ function renderHeroRanks(heroId){
     }
     sweepLoaded();
   }).catch(()=>{});
+}
+
+function renderAbilities(heroId){
+  const card=document.getElementById('abilCard');
+  const grid=document.getElementById('abilGrid');
+  const h=HEROES.find(x=>x.id===heroId);
+  grid.innerHTML='';
+  const sigs=(h&&h.sigs)||[];
+  let any=false;
+  sigs.forEach(cls=>{
+    const aid=ABILITY_BY_CLASS[cls];
+    const ab=aid?ABILITIES[aid]:null;
+    if(!ab)return;
+    any=true;
+    const st=[];
+    if(ab.cd&&ab.cd!=='0')st.push('Перезарядка '+ab.cd+' с');
+    if(ab.dur&&ab.dur!=='0')st.push('Длительность '+ab.dur+' с');
+    const ups=(ab.upg||[]).map((u,i)=>{
+      const txt=(u||[]).map(p=>{
+        const pr=PROPS[p.n]||{};
+        const lbl=pr.label||FALLBACK_PROPS[p.n]||p.n;
+        return lbl+' '+(p.b>0?'+':'')+p.b+(pr.postfix||'');
+      }).join(', ');
+      return '<div class="au">Улучшение '+(i+1)+': '+escapeHtml(txt)+'</div>';
+    }).join('');
+    const el=document.createElement('div');
+    el.className='abil';
+    el.innerHTML='<div class="ahead"><img loading="lazy" src="'+ab.img+'" alt="">'+
+      '<div><div class="an">'+escapeHtml(ab.name)+'</div><div class="as">'+(st.join(' · ')||'пассивная способность')+'</div></div></div>'+
+      (ab.desc?'<div class="ad">'+escapeHtml(ab.desc)+'</div>':'')+
+      (ups?'<div class="aup">'+ups+'</div>':'');
+    grid.appendChild(el);
+  });
+  card.style.display=any?'block':'none';
+  if(any)popIn(card,120);
+  sweepLoaded();
 }
 
 function counterChip(x,cls){

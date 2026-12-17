@@ -105,6 +105,19 @@
   .hwr{margin-top:8px;font-family:var(--font-head);font-size:13.5px;font-weight:800;display:inline-block;background:rgba(255,255,255,.16);padding:3px 12px;border-radius:999px}
   .hwr.good{color:#8ce8a8} .hwr.bad{color:#ff9d8a} .hwr.mid{color:#fff}
 
+  /* блок способностей */
+  .abil-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .abil{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+  .abil .ahead{display:flex;gap:10px;align-items:center}
+  .abil img{width:44px;height:44px;border-radius:9px;background:#0d0d0d;flex:0 0 auto}
+  .abil .an{font-family:var(--font-head);font-weight:600;font-size:15px}
+  .abil .as{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .abil .ad{font-size:12.5px;line-height:1.5;color:var(--ink2);margin-top:9px;white-space:pre-line}
+  .abil .aup{margin-top:9px;border-top:1px dashed var(--line);padding-top:8px}
+  .abil .au{font-size:12px;color:var(--ink2);margin-top:4px;line-height:1.45}
+  .abil .au::before{content:'✦ ';color:var(--accent)}
+  @media(max-width:700px){.abil-grid{grid-template-columns:1fr}}
+
   /* винрейт по рангам */
   .rchip{display:flex;align-items:center;gap:7px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:5px 10px 5px 6px}
   .rchip img{width:26px;height:26px}
