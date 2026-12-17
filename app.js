@@ -21,6 +21,19 @@ const BUILD_ID_OVERRIDES={
     add:{id:981475,name:'420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL'}
   }
 };
+/* точный порядок предметов как в редакторе игры (скрин пользователя) */
+const BUILD_ORDER_OVERRIDES={
+  '13_981475':{
+    categories:[
+      {name:'#Citadel_HeroBuilds_EarlyGame',items:['Extra Spirit','Rapid Rounds','Battle Vest',"Enchanter's Emblem",'Bullet Lifesteal','Swift Striker','Tesla Bullets']},
+      {name:'shit',items:['Extra Regen']},
+      {name:'#Citadel_HeroBuilds_MidGame',items:['Bullet Resist Shredder','Surge of Power','Burst Fire','Capacitor','Spirit Lifesteal','Spiritual Overflow','Extra Charge']},
+      {name:'#Citadel_HeroBuilds_LateGame',items:['Rapid Recharge','Mercurial Magnum','Boundless Spirit','Echo Shard','Leech']},
+      {name:'dasdasdasadadsdadadadadddddddddd',items:['Siphon Bullets','Unstoppable','Transcendent Cooldown','Silencer','Armor Piercer','Crippling Headshot','Ricochet']},
+      {name:'4 liberal sissies',items:['Spirit Resilience','Escalating Resilience','Indomitable','Juggernaut','Spellbreaker','Plated Armor','Slowing Hex','Inhibitor']}
+    ]
+  }
+};
 
 async function loadHeroes(){
   const c=cacheGet('heroes');
@@ -46,6 +59,9 @@ async function loadItems(){
     // восстановить карту класс → id из кеша
     ABILITY_BY_CLASS={};
     for(const id in c.abilities){const a=c.abilities[id];if(a.cls)ABILITY_BY_CLASS[a.cls]=+id}
+    ITEMS=c.items;ABILITIES=c.abilities;
+    ITEM_BY_NAME={};
+    for(const id in ITEMS)ITEM_BY_NAME[ITEMS[id].name]=ITEMS[id];
     return c;
   }
   const [en,ru]=await Promise.all([
@@ -53,6 +69,7 @@ async function loadItems(){
     fetch(API+'/v1/assets/items?language=russian').then(r=>r.json())
   ]);
   if(!Array.isArray(en)||!en.length||!Array.isArray(ru)||!ru.length)throw new Error('API предметов вернул неожиданный формат');
+  ITEM_BY_NAME={};
   const ruMap=new Map(ru.map(x=>[x.id,x]));
   const out={items:{},abilities:{}};
   ABILITY_BY_CLASS={};PROPS={};
@@ -74,6 +91,7 @@ async function loadItems(){
       out.items[it.id]={id:it.id,name:it.name,img:it.shop_image_webp||it.shop_image||it.image_webp||it.image,
         slot:it.item_slot_type,tier:it.item_tier,cost:it.cost,
         desc:ruDesc||autoDesc(ruIt||it)};
+      ITEM_BY_NAME[it.name]=out.items[it.id];
     }
   }
   cacheSet('items_slim_v2',out);
@@ -84,7 +102,7 @@ async function loadItems(){
 let ABILITY_BY_CLASS={},PROPS={};
 const FALLBACK_PROPS={AbilityCooldown:'Перезарядка',AbilityDuration:'Длительность',Cooldown:'Перезарядка',Duration:'Длительность',SlowPercent:'Замедление',SlowDuration:'Длительность замедления',StunDuration:'Длительность оглушения',WeaponDamageBonus:'Урон оружия',BonusHealth:'Здоровье',TechPower:'Мощь спирита',BulletArmorDamageReduction:'Сопротивление пулям',SpellArmorDamageReduction:'Сопротивление спириту',MoveSpeed:'Скорость передвижения',MoveSpeedPercent:'Скорость передвижения',MovementSpeedBonus:'Скорость передвижения',AbilityCharges:'Заряды',MaxCharges:'Максимум зарядов',Charges:'Заряды',DamageMax:'Максимальный урон',LifestealPercent:'Вампиризм %',ReverseLifeLeech:'Обратный вампиризм',ReverseLifeLeechDuration:'Длительность обратного вампиризма',StunsTargets:'Оглушает цель',SummonCasterHealthPct:'Здоровье призыва %',SummonDPS:'Урон призыва в секунду',IgnoreChannelSlow:'Игнорирует замедление при чтении',ShareDamagePercent:'Передача урона %',CenterDamage:'Урон в центре',WeaponRecoilReduction:'Снижение отдачи',MoveWhileShootingSpeedPenaltyReductionPercent:'Меньше замедления при стрельбе %',BonusCritDamagePercent:'Бонусный критический урон %',BarbedWireRadius:'Радиус «колючки»',BarbedWireDamagePerMeter:'Урон «колючки» за метр',SpeedOnLand:'Скорость после приземления',BulletResistReductionDuration:'Длительность снижения сопр. пулям',BuffBaseWeaponPct:'Бонус к базовому урону оружия %',RestoreHookCooldown:'Восстановление перезарядки крюка',BeamLifesteal:'Вампиризм луча',BeamLifestealNonHeroPercent:'Вампиризм луча (не герои) %',BulletAmp:'Усиление урона пуль',ExtraLargeClip:'Увеличенный магазин',PeakFireRateBonus:'Пиковая скорострельность',LingerDuration:'Длительность остаточного эффекта',ExplosiveDamage:'Взрывной урон',ReduceDebuffs:'Снижение дебаффов',ChargeReplenish:'Восполнение зарядов',ChargeDistance:'Дистанция рывка',TechShield:'Спирит-щит',PrepareTime:'Время подготовки',NoChannel:'Без чтения',SpiritResist:'Сопротивление спириту',AttackSpeedMult:'Множитель скорости атаки',CreateTurrets:'Создаёт турели',TurretLifeTime:'Время жизни турели',EnemyDashSlowPercent:'Замедление рывка врага %',BloodSpillDPSPercent:'Кровотечение (ДПС) %',SpreadAngleDegrees:'Угол разброса °',DeathTaxHeal:'Лечение за «налог смерти»',TechPowerAmpBonus:'Усиление мощности спирита',TechPowerAmpBonusDuration:'Длительность усиления спирита',TechPowerAmpBonusMaxStacks:'Макс. стеков усиления спирита',ConeRadius:'Радиус конуса',MultiChain:'Доп. цепные молнии',TechResistDebuff:'Дебафф сопротивления спириту',FixationStacks:'Стеки фиксации',BulletLifesteal:'Вампиризм пуль',DispelOnUse:'Снимает дебаффы при использовании',ProcDamageStackCount:'Стеков для срабатывания урона',RefreshOnKill:'Обновление при убийстве',LifeStealPercentOnHit:'Вампиризм с удара %',BeamSplitCount:'Число расщеплений луча',BonusSpiritPct:'Бонус спирита %',PauseStaminaRegen:'Пауза регена выносливости',PurgeOnCast:'Очищение при применении',RestoreStaminaOnUse:'Восстановление выносливости',StompBounceHeight:'Высота отскока',UninterruptibleByDamage:'Нельзя прервать уроном',DamageBonus:'Бонус урона',MakeInvisible:'Невидимость',PurgeOnActivate:'Очищение при активации',DamageAmplification:'Усиление урона',DamageAmpDuration:'Длительность усиления урона',DamageAmpBuildDuration:'Время набора усиления',RefundCooldowns:'Возврат перезарядок',WallRicochet:'Рикошет от стен',DisableHealing:'Блокирует лечение',TimeToEntangle:'Время оплетения',EntangleDuration:'Длительность оплетения',MaxBounces:'Максимум отскоков',PostCubeBuff:'Бафф после «куба»',PurgeDebuffs:'Снимает дебаффы',UseHeavyMelee:'Тяжёлая ближняя атака',SilenceDebuff:'Немота',UnstoppableCastDelay:'Неудержимость при касте',UnlimitedAmmo:'Бесконечные патроны',ImprovedJokerChance:'Шанс улучшенного «джокера»',AbilityUnitTargetLimit:'Лимит целей',Invulnerable:'Неуязвимость',CanGrappleAllyHeroes:'Может тащить союзников',BuffMeleeDamage:'Бафф урона в ближнем бою',AfterburnSpiritDamageReduction:'Снижение спирит-урона шлейфа',BoltRefundPerKill:'Возврат перезарядки за убийство',SpreadDistance:'Дистанция разброса',DamageShareRadius:'Радиус разделения урона',DamageSharePercentage:'% разделения урона',BounceCount:'Число отскоков',MinDps:'Минимальный ДПС',BonusTargets:'Доп. цели',BonusTargetsBarrierPercentage:'% барьера доп. целей',KnightCountInFirstWave:'Рыцарей в первой волне',LateCheckoutStun:'Оглушение «позднего выезда»',UnstoppableWhileHotelOccupied:'Неудержим, пока «отель занят»',LateCheckoutCooldown:'Перезарядка «позднего выезда»',GainSlamOnUse:'Даёт «слэм» при использовании',CountsAsLightMelee:'Считается лёгкой ближней атакой',CountsAsHeavyMelee:'Считается тяжёлой ближней атакой',AllStakesBlessed:'Все «колышки» благословлены',SilenceStamina:'Блок выносливости',NoStaminaRegenDuringSleep:'Нет регена выносливости во сне',UnstoppableWhileChanneling:'Неудержим при чтении',HelperCount:'Число помощников',BonusItemRangePercent:'Бонус дальности предметов %',RecastTime:'Время повторного применения',DashBuffDuration:'Длительность баффа рывка',SkullBuildUp:'Накопление черепа',ZombieMeleeBuildUp:'Накопление зомби-атаки',ZombieExplosionBuildUp:'Накопление взрыва зомби',StacksToProcSkull:'Стеков для черепа',RicochetCount:'Рикошетов',RicochetRange:'Дальность рикошета',KillCreditWindow:'Окно зачёта убийства',BonusFireRatePerStack:'Скорострельность за стек',PullDistance:'Дистанция притягивания',BrewEffectiveness:'Эффективность зелья',BonusTargetRadius:'Радиус доп. целей',RemoveDebuffs:'Снимает дебаффы',HeatDrainRate:'Скорость сброса нагрева',SelfDamageReductionOnPlayerHitPercent:'Снижение урона себе при попадании %',OverheatLockoutDurationReductionOnPlayerHitPercent:'Меньше блокировки перегрева %',BurstMarkStacks:'Стеков «взрывной метки»',HealAmpRegenPercent:'Усиление регена %',DispelDebuffs:'Снимает дебаффы',RatSwarmCols:'Колонок в рое крыс',RatSwarmRows:'Рядов в рое крыс',RatSwarmWidth:'Ширина роя крыс',SleepDuration:'Длительность сна',FireRate:'Скорострельность',DashDistance:'Дистанция рывка',InvisSprintSpeed:'Скорость бега в невидимости',BuffDuration:'Длительность баффа',SpiritDamage:'Урон спиритом',MaxStacks:'Максимум стеков',WeaponDamage:'Урон оружия',BulletEvasion:'Уклонение от пуль',DanceMovespeed:'Скорость в танце',BulletResistReduction:'Сопротивление пулям',SpiritLifesteal:'Вампиризм спиритом'};
 
-let ITEMS=null, ABILITIES=null, HEROES=null;
+let ITEMS=null, ABILITIES=null, HEROES=null, ITEM_BY_NAME={};
 let currentHero=null, currentBuild=null;
 
 function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k+'_'+CACHE_V));if(v&&Date.now()-v.t<CFG.CACHE_TTL_H*3600000)return v.d}catch(e){}return null}
@@ -567,7 +585,11 @@ function renderBuild(data){
   list.innerHTML='';
   clearTimeout(aim.timer);aim.hover=null;selRow=null;
   const names=[];
-  const cats=b.details&&b.details.mod_categories||[];
+  // точный порядок из BUILD_ORDER_OVERRIDES (как в редакторе игры), иначе — категории из API
+  const ovOrder=BUILD_ORDER_OVERRIDES[b.hero_id+'_'+b.hero_build_id];
+  const cats=ovOrder
+    ? ovOrder.categories.map(c=>({name:c.name,mods:c.items.map(n2=>{const o=ITEM_BY_NAME[n2];return o?{ability_id:o.id}:null}).filter(Boolean)}))
+    : (b.details&&b.details.mod_categories||[]);
   let n=0; // номер строки для анимации «лесенкой»
   const stag=el=>el.style.setProperty('--i',Math.min(n++,16));
   for(const c of cats){
