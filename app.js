@@ -50,7 +50,7 @@ let currentHero=null, currentBuild=null;
 function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k+'_'+CACHE_V));if(v&&Date.now()-v.t<CACHE_TTL)return v.d}catch(e){}return null}
 function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k+'_'+CACHE_V,JSON.stringify({t:Date.now(),d}))}catch(e){}}
 // подчищаем ключи старых форматов кеша
-(function(){try{['heroes','heroes_v2','heroes_v3','items','items_v2','items_v3','items_ru_v1','ranks_v1'].forEach(k=>localStorage.removeItem('hz1337:'+k))}catch(e){}})();
+(function(){try{['heroes','heroes_v2','heroes_v3','items','items_v2','items_v3','items_ru_v1','ranks_v1','items_slim_v2'].forEach(k=>localStorage.removeItem('hz1337:'+k))}catch(e){}})();
 
 /* ---------- тема ---------- */
 function applyTheme(t){
