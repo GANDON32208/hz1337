@@ -764,9 +764,17 @@ function renderHeroRanks(heroId){
     const hw=document.getElementById('heroWr');
     if(any&&totalM>0){
       const ovr=Math.round(100*totalW/totalM);
-      hw.textContent='Винрейт '+ovr+'% · '+fmtMatches(totalM)+' матчей';
       hw.className='hwr '+(ovr>50?'good':(ovr<50?'bad':'mid'));
       hw.style.display='inline-block';
+      // счётчик: цифры накручиваются до значения
+      const label='Винрейт ';
+      const suffix='% · '+fmtMatches(totalM)+' матчей';
+      const from=Math.max(0,ovr-12), t0=performance.now(), dur=900;
+      (function tick(now){
+        const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
+        hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
+        if(p<1)requestAnimationFrame(tick);
+      })(t0);
     }
     sweepLoaded();
   }).catch(()=>{});
