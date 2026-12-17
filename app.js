@@ -764,8 +764,11 @@ function renderHeroRanks(heroId){
       const img=im.small_webp||im.small||im.large_webp||im.large||im.chalk_webp||im.chalk;
       el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей';
       el.innerHTML=`${img?`<img loading="lazy" src="${img}" alt="">`:''}
-        <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}"><span class="rv">${wr}</span>% · ${fmtMatches(s.matches)}</div></div>`;
+        <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}"><span class="rv">${wr}</span>% · ${fmtMatches(s.matches)}</div><div class="rbar ${cls}"><i></i></div></div>`;
       row.appendChild(el);
+      // бар винрейта: растёт с 50%-отметкой
+      const barEl=el.querySelector('.rbar i');
+      setTimeout(()=>{barEl.style.width=wr+'%'},120+idx*90);
       // счётчик как у основного винрейта — с каскадной задержкой по рангам
       const rvEl=el.querySelector('.rv');
       const from=Math.max(0,wr-14), t0=performance.now()+idx*140, dur=2300;
