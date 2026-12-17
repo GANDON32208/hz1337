@@ -1,6 +1,6 @@
 const API='https://api.deadlock-api.com';
 const CACHE_TTL=12*60*60*1000;
-const CACHE_V='cv4'; // единая версия формата кеша — бампать при изменении структуры
+const CACHE_V='cv5'; // единая версия формата кеша — бампать при изменении структуры
 
 async function loadHeroes(){
   const c=cacheGet('heroes');
@@ -11,6 +11,7 @@ async function loadHeroes(){
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
       bg:h.images&&(h.images.background_image_webp||h.images.background_image),
       small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
+      nameImg:h.images&&(h.images.name_image_webp||h.images.name_image),
       sigs:h.items?[h.items.signature1,h.items.signature2,h.items.signature3,h.items.signature4].filter(Boolean):[]}))
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   cacheSet('heroes',mapped);
@@ -343,6 +344,12 @@ async function selectHero(id,opts){
 
   const h=HEROES.find(x=>x.id===id);
   document.getElementById('heroCardBg').src=h.img||'';
+  // стилизованное название из игры (SVG); при отсутствии — текст
+  const nImg=document.getElementById('heroNameImg');
+  const nTxt=document.getElementById('heroName');
+  nTxt.textContent=h.name;
+  if(h.nameImg){nImg.src=h.nameImg;nImg.alt=h.name;nImg.style.display='block';nTxt.style.display='none'}
+  else{nImg.style.display='none';nTxt.style.display='block'}
   document.getElementById('heroImg').src=h.bg||h.img||'';
   document.getElementById('heroImg').style.objectPosition=h.bg?'center 30%':'center 12%';
   document.getElementById('heroFigure').src=h.img||'';
@@ -356,7 +363,6 @@ async function selectHero(id,opts){
   document.getElementById('mhImg').src=h.small||'';
   document.getElementById('mhName').textContent=h.name;
   document.getElementById('mhWr').style.display='none';
-  document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
   const skillRow=document.getElementById('skillRow');

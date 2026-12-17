@@ -130,6 +130,7 @@
   .rchip .rbar::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
   .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;z-index:2;pointer-events:none}
   .hero-overlay h1{font-family:var(--font-head);font-weight:600;text-transform:uppercase;letter-spacing:.02em;font-size:34px;letter-spacing:-.02em;line-height:1.05}
+  .hero-overlay img.nameimg{display:block;height:66px;max-width:72%;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 3px 8px rgba(0,0,0,.55))}
   .hero-overlay p{color:rgba(255,255,255,.75);font-size:14px;margin-top:4px;max-width:520px}
   @media(max-width:900px){.hero-overlay h1{font-size:26px}}
 
