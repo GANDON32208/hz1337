@@ -160,9 +160,12 @@
 
   .retry-btn{display:inline-block;width:auto;padding:9px 20px;margin-top:10px}
 
-  /* кастомный курсор-перекрестье (как в Deadlock) */
-  html{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><g stroke='rgba(0,0,0,.55)' stroke-width='3.6' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><g stroke='white' stroke-width='1.8' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><circle cx='15' cy='15' r='2.2' fill='white' stroke='rgba(0,0,0,.55)' stroke-width='1'/></svg>") 15 15, auto}
-  button,a,.hero-chip,.item,.cchip{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><g stroke='rgba(0,0,0,.55)' stroke-width='3.6' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><g stroke='white' stroke-width='1.8' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><circle cx='15' cy='15' r='2.6' fill='%23e8400d' stroke='white' stroke-width='1.2'/></svg>") 15 15, pointer}
+  /* кастомный курсор-кинжал (как в Deadlock) */
+  :root{
+    --cur:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><path d='M12 2.4 C12 2.4 9.4 6.6 9.4 8.5 a2.6 2.6 0 0 0 5.2 0 C14.6 6.6 12 2.4 12 2.4 Z' fill='%23e5383b' stroke='%236e1113' stroke-width='1'/><path d='M18 16 L25 9 L29 13 L22 20 Z' fill='%234a4238' stroke='%23141210' stroke-width='1.4'/><circle cx='27' cy='11' r='1.6' fill='%232b2b2b'/><path d='M14.2 12.2 L20.8 18.8' stroke='%23141210' stroke-width='4' stroke-linecap='round'/><path d='M3 29 C7 24 11 20 16.4 14.6 L18.4 16.6 C13 22 8 26.4 3 29 Z' fill='%23e9dfc8' stroke='%23141210' stroke-width='1.4'/><path d='M6.5 24.5 C9 21.5 11 19.5 13 17.5' stroke='%23c9b98f' stroke-width='1.1' fill='none' stroke-linecap='round'/></svg>") 3 29;
+  }
+  html{cursor:var(--cur),auto}
+  button,a,.hero-chip,.item,.cchip{cursor:var(--cur),pointer}
 
   /* мини-шапка при скролле */
   .minihead{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:10px;padding:8px 18px;
