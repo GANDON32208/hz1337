@@ -42,6 +42,7 @@
 
   /* header */
   header{padding:22px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nores{position:absolute;inset:54px 0 60px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;z-index:2}
   .brand{display:flex;align-items:center;gap:13px}
   .brand .mark{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 2px 12px rgba(232,64,13,.4));animation:spin 14s linear infinite;transform-origin:50% 50%}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -98,6 +99,7 @@
     .strip-arrow.r{bottom:14px;top:auto;left:auto;right:6px;transform:translateY(0)}
     .strip-arrow:hover.l{transform:translateY(-50%) scale(1.12)}
     .strip-arrow:hover.r{transform:translateY(0) scale(1.12)}
+    .nores{position:static;height:40px;inset:auto}
   }
 
   /* left: hero visual — персонаж поверх фона (как в игре) */
@@ -132,6 +134,13 @@
   .rchip .rbar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;width:0;transition:width 1.4s cubic-bezier(.22,.61,.36,1);background:var(--muted)}
   .rchip .rbar.good i{background:var(--vitality)} .rchip .rbar.bad i{background:var(--accent)}
   .rchip .rbar::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+
+  /* уважение к «уменьшить анимации» в системе */
+  @media(prefers-reduced-motion:reduce){
+    .skel,.pop-in,.item.stagger,.hero-card.slide-in img.figure,.hero-card.slide-in img.main,.brand .mark{animation:none!important}
+    .item.stagger,.pop-in{opacity:1;transform:none}
+    .page-bg img,.item,.hero-chip,.minihead{transition:none!important}
+  }
   .hero-overlay{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;z-index:2;pointer-events:none}
   .hero-overlay h1{font-family:var(--font-head);font-weight:600;text-transform:uppercase;letter-spacing:.02em;font-size:34px;letter-spacing:-.02em;line-height:1.05}
   .hero-overlay img.nameimg{display:block;height:66px;max-width:72%;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 3px 8px rgba(0,0,0,.55))}

@@ -112,7 +112,7 @@ function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k+'_'+CACHE_V,JSON.str
   const suf='_'+CACHE_V;
   for(let i=localStorage.length-1;i>=0;i--){
     const k=localStorage.key(i);
-    if(k&&k.startsWith('hz1337:')&&!k.endsWith(suf)&&!k.startsWith('hz1337:theme')&&!k.startsWith('hz1337:cursor_'))localStorage.removeItem(k);
+    if(k&&k.startsWith('hz1337:')&&!k.endsWith(suf)&&!k.startsWith('hz1337:theme')&&!k.startsWith('hz1337:cursor_')&&!k.startsWith('hz1337:last_hero'))localStorage.removeItem(k);
   }
 }catch(e){}})();
 
@@ -181,7 +181,8 @@ async function init(){
   ITEMS=slim.items; ABILITIES=slim.abilities;
   renderStrip();
   const byHash=hashHero();
-  const first=HEROES.find(h=>h.id===byHash)||HEROES[0];
+  let last=0;try{last=+localStorage.getItem('hz1337:last_hero')||0}catch(e){}
+  const first=HEROES.find(h=>h.id===byHash)||HEROES.find(h=>h.id===last)||HEROES[0];
   // мгновенно центрируем выбранного героя без анимации
   const chip0=document.querySelector(`.hero-chip[data-id="${first.id}"]`);
   if(chip0){
@@ -373,13 +374,15 @@ function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:nul
 /* ---------- поиск по героям ---------- */
 function filterHeroes(q){
   q=q.trim().toLowerCase();
-  let first=null;
+  let first=null,vis=0;
   document.querySelectorAll('.hero-chip').forEach(c=>{
     const h=HEROES.find(x=>x.id==c.dataset.id);
     const show=!q||h.name.toLowerCase().includes(q);
     c.style.display=show?'':'none';
-    if(show&&!first)first=h;
+    if(show){if(!first)first=h;vis++}
   });
+  const no=document.getElementById('noRes');
+  if(no)no.style.display=vis?'none':'flex';
   return first;
 }
 
@@ -387,6 +390,7 @@ function filterHeroes(q){
 async function selectHero(id,opts){
   if(currentHero===id)return;
   currentHero=id;
+  try{localStorage.setItem('hz1337:last_hero',String(id))}catch(e){}
   history.replaceState(null,'','#hero='+id);
   document.querySelectorAll('.hero-chip').forEach(c=>c.classList.toggle('active',+c.dataset.id===id));
   const chip=document.querySelector(`.hero-chip[data-id="${id}"]`);
@@ -569,8 +573,9 @@ function renderBuild(data){
   const up=new Date((b.last_updated_timestamp||0)*1000);
   const fav=data.num_favorites?(' · ❤ '+data.num_favorites):'';
   const eu=data.eu?` · Европа: ${data.eu.m} матчей у топ-игроков, винрейт ${data.eu.wr}%`:'';
+  const sum=costSum?(' · сумма билда $'+costSum.toLocaleString('ru-RU')):'';
   document.getElementById('buildMeta').innerHTML=
-    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+eu+
+    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+sum+eu+
     ' · <a href="'+API+'/v1/builds/'+b.hero_id+'/'+b.hero_build_id+'" target="_blank" rel="noopener" style="color:inherit">JSON</a>';
   document.getElementById('copyIdBtn').textContent='Скопировать ID билда: '+b.hero_build_id;
   document.getElementById('copyIdBtn').onclick=()=>{
@@ -602,7 +607,8 @@ function renderBuild(data){
     const ids=(c.mods||[]).map(m=>m.ability_id);
     const resolved=ids.map(id=>ITEMS[id]).filter(Boolean);
     if(!resolved.length)continue;
-    resolved.forEach(it=>names.push(it.name));
+    let costSum=0;
+    resolved.forEach(it=>{names.push(it.name);costSum+=(it.cost||0)});
     const g=document.createElement('div');
     g.className='igroup';
     g.innerHTML=`<div class="cat">${escapeHtml(catDisplayName(c.name))}</div>`;
@@ -839,6 +845,7 @@ async function loadCounters(heroId){
 }
 /* ---------- винрейт героя по рангам ---------- */
 const rankRowsCache={};
+const REDUCED_MOTION=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function fmtMatches(m){
   if(m>=1000000)return (m/1000000).toFixed(1)+'M';
   if(m>=1000)return (m/1000).toFixed(1)+'k';
@@ -899,27 +906,33 @@ function renderHeroRanks(heroId){
       const ovr=Math.round(100*totalW/totalM);
       hw.className='hwr '+(ovr>50?'good':(ovr<50?'bad':'mid'));
       hw.style.display='inline-block';
-      // счётчик: цифры накручиваются до значения
+      // счётчик: цифры накручиваются до значения (если система не просит меньше анимаций)
       const label='Винрейт ';
       const suffix='% · '+fmtMatches(totalM)+' матчей';
-      const from=Math.max(0,ovr-16), t0=performance.now(), dur=CFG.WR_ANIM_MS;
-      (function tick(now){
-        const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
-        hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
-        if(p<1)requestAnimationFrame(tick);
-      })(t0);
+      if(REDUCED_MOTION){hw.textContent=label+ovr+suffix}
+      else{
+        const from=Math.max(0,ovr-16), t0=performance.now(), dur=CFG.WR_ANIM_MS;
+        (function tick(now){
+          const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
+          hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
+          if(p<1)requestAnimationFrame(tick);
+        })(t0);
+      }
       // пикрейт героя: доля матчей, где герой был выбран (все ранги)
       let allPicks=0;
       for(const {rows} of data){if(!rows)continue;for(const x of rows)allPicks+=(x.matches||0)}
       const pickRate=totalM/Math.max(1,allPicks/12)*100;
       hp.className='hwr mid';
       hp.style.display='inline-block';
-      const pfrom=Math.max(0,pickRate-2.5), pt0=performance.now(), pdur=CFG.WR_ANIM_MS;
-      (function ptick(now){
-        const p=Math.min(1,(now-pt0)/pdur), e=1-Math.pow(1-p,3);
-        hp.textContent='Пикрейт '+(pfrom+(pickRate-pfrom)*e).toFixed(1)+'%';
-        if(p<1)requestAnimationFrame(ptick);
-      })(pt0);
+      if(REDUCED_MOTION){hp.textContent='Пикрейт '+pickRate.toFixed(1)+'%'}
+      else{
+        const pfrom=Math.max(0,pickRate-2.5), pt0=performance.now(), pdur=CFG.WR_ANIM_MS;
+        (function ptick(now){
+          const p=Math.min(1,(now-pt0)/pdur), e=1-Math.pow(1-p,3);
+          hp.textContent='Пикрейт '+(pfrom+(pickRate-pfrom)*e).toFixed(1)+'%';
+          if(p<1)requestAnimationFrame(ptick);
+        })(pt0);
+      }
     }
     sweepLoaded();
   }).catch(()=>{});
