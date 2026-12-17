@@ -365,7 +365,7 @@ async function loadItems(){
 
 const CACHE_TTL=12*60*60*1000;
 let ITEMS=null, ABILITIES=null, HEROES=null;
-let currentHero=null, currentBuild=null, currentOrder=[];
+let currentHero=null, currentBuild=null;
 
 function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k));if(v&&Date.now()-v.t<CACHE_TTL)return v.d}catch(e){}return null}
 function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k,JSON.stringify({t:Date.now(),d}))}catch(e){}}
@@ -455,7 +455,6 @@ async function init(){
 }
 
 /* ---------- Apple-style слайдер ---------- */
-let suppressScroll=false,suppressTimer=null;
 function axisV(strip){return getComputedStyle(strip).flexDirection.startsWith('column')}
 function centerScrollFor(strip,el){
   if(axisV(strip))return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
@@ -463,17 +462,6 @@ function centerScrollFor(strip,el){
 }
 function centerScrollForV(strip,el){
   return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
-}
-function nearestChipEl(strip){
-  const v=axisV(strip);
-  const pos=v?strip.scrollTop+strip.clientHeight/2:strip.scrollLeft+strip.clientWidth/2;
-  let best=null,bd=1e9;
-  for(const ch of strip.children){
-    const c=v?(ch.offsetTop+ch.offsetHeight/2):(ch.offsetLeft+ch.offsetWidth/2);
-    const d=Math.abs(c-pos);
-    if(d<bd){bd=d;best=ch}
-  }
-  return best;
 }
 /* перетаскивание мышью с инерцией (на тач — нативный скролл) */
 function makeDragScroller(strip){
