@@ -35,6 +35,10 @@
   .wrap{position:relative;z-index:1}
   a{color:inherit}
   .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+  /* на широких экранах — растянуть на всю ширину: лента слева, билды справа */
+  @media(min-width:1500px){
+    .wrap{max-width:1840px}
+  }
 
   /* header */
   header{padding:22px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
