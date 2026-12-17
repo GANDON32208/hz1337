@@ -565,6 +565,7 @@ function markBuild(data){
   if(act)bScroller.scrollToEl(act);
 }
 function renderBuild(data){
+  let costSum=0;
   if(!data){document.getElementById('listLoading').innerHTML='<span class="err">Билд не найден.</span>';return}
   currentBuild=data;
   markBuild(data);
@@ -607,7 +608,6 @@ function renderBuild(data){
     const ids=(c.mods||[]).map(m=>m.ability_id);
     const resolved=ids.map(id=>ITEMS[id]).filter(Boolean);
     if(!resolved.length)continue;
-    let costSum=0;
     resolved.forEach(it=>{names.push(it.name);costSum+=(it.cost||0)});
     const g=document.createElement('div');
     g.className='igroup';
