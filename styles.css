@@ -50,7 +50,7 @@
   .theme-btn{cursor:pointer;font-size:15px;line-height:1}
 
   /* hero search */
-  .filter-row{margin-top:2px}
+  .filter-row{display:flex;justify-content:center;margin-top:2px}
   .hero-filter{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;width:min(280px,100%);outline:none;font-family:inherit;transition:.2s}
   .hero-filter:focus{border-color:var(--ink)}
   .hero-filter::placeholder{color:var(--muted)}
@@ -60,7 +60,7 @@
   .page-bg.on{opacity:1}
   .page-bg img{width:100%;height:100%;object-fit:cover;filter:blur(44px) saturate(1.25) brightness(.92);transform:scale(1.1);opacity:.15;transition:opacity .5s}
   html[data-theme="light"] .page-bg img{opacity:.09}
-  .strip-wrap{position:sticky;top:14px;height:calc(100vh - 210px);display:flex;flex-direction:column;padding-bottom:54px}
+  .strip-wrap{position:sticky;top:60px;height:calc(100vh - 276px);display:flex;flex-direction:column;padding:54px 0}
   .strip{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:24px 2px;scrollbar-width:none;cursor:grab}
   .strip::-webkit-scrollbar{display:none}
   .strip.dragging{cursor:grabbing;scroll-snap-type:none}
@@ -78,7 +78,7 @@
   .strip-arrow:hover{background:var(--accent);color:#fff;box-shadow:0 6px 22px rgba(232,64,13,.45)}
   .strip-arrow:hover.l{transform:translateX(-50%) scale(1.12)}
   .strip-arrow:hover.r{transform:translateX(-50%) scale(1.12)}
-  .strip-arrow.l{top:10px;left:50%;transform:translateX(-50%)}
+  .strip-arrow.l{top:3px;left:50%;transform:translateX(-50%)}
   .strip-arrow.r{bottom:3px;left:50%;transform:translateX(-50%)}
 
   /* main layout */
@@ -87,7 +87,7 @@
   @media(max-width:940px){
     .layout{grid-template-columns:minmax(0,1fr)}
     .sidebar{grid-column:auto}
-    .strip-wrap{position:static;height:auto;padding-bottom:0}
+    .strip-wrap{position:static;height:auto;padding:0}
     .strip{flex-direction:row;height:auto;flex:none;gap:10px;overflow-x:auto;overflow-y:hidden;padding:6px 10px 14px}
     .hero-chip{width:140px}
     .strip-arrow.l{top:50%;left:6px;transform:translateY(-50%)}
