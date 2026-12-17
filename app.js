@@ -744,6 +744,7 @@ function renderHeroRanks(heroId){
     const row=document.getElementById('rankRow');
     row.innerHTML='';
     let any=false,totalM=0,totalW=0;
+    let idx=0;
     for(const {rk,rows} of data){
       const s=(rows||[]).find(x=>x.hero_id===heroId);
       if(!s||!s.matches)continue;
@@ -756,8 +757,17 @@ function renderHeroRanks(heroId){
       const img=im.small_webp||im.small||im.large_webp||im.large||im.chalk_webp||im.chalk;
       el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей';
       el.innerHTML=`${img?`<img loading="lazy" src="${img}" alt="">`:''}
-        <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}">${wr}% · ${fmtMatches(s.matches)}</div></div>`;
+        <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}"><span class="rv">${wr}</span>% · ${fmtMatches(s.matches)}</div></div>`;
       row.appendChild(el);
+      // счётчик как у основного винрейта — с каскадной задержкой по рангам
+      const rvEl=el.querySelector('.rv');
+      const from=Math.max(0,wr-10), t0=performance.now()+idx*70, dur=700;
+      (function tick(now){
+        const p=Math.min(1,Math.max(0,(now-t0)/dur)), e=1-Math.pow(1-p,3);
+        rvEl.textContent=Math.round(from+(wr-from)*e);
+        if(p<1)requestAnimationFrame(tick);
+      })(performance.now());
+      idx++;
     }
     document.getElementById('rankCard').style.display=any?'block':'none';
     if(any)popIn(document.getElementById('rankCard'),60);
