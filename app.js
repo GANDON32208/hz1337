@@ -807,6 +807,7 @@ function renderHeroRanks(heroId){
     document.getElementById('rankCard').style.display=any?'block':'none';
     if(any)popIn(document.getElementById('rankCard'),60);
     const hw=document.getElementById('heroWr');
+    const hp=document.getElementById('heroPick');
     if(any&&totalM>0){
       const ovr=Math.round(100*totalW/totalM);
       hw.className='hwr '+(ovr>50?'good':(ovr<50?'bad':'mid'));
@@ -820,6 +821,18 @@ function renderHeroRanks(heroId){
         hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
         if(p<1)requestAnimationFrame(tick);
       })(t0);
+      // пикрейт героя: доля матчей, где герой был выбран (все ранги)
+      let allPicks=0;
+      for(const {rows} of data){if(!rows)continue;for(const x of rows)allPicks+=(x.matches||0)}
+      const pickRate=totalM/Math.max(1,allPicks/12)*100;
+      hp.className='hwr mid';
+      hp.style.display='inline-block';
+      const pfrom=Math.max(0,pickRate-2.5), pt0=performance.now(), pdur=2600;
+      (function ptick(now){
+        const p=Math.min(1,(now-pt0)/pdur), e=1-Math.pow(1-p,3);
+        hp.textContent='Пикрейт '+(pfrom+(pickRate-pfrom)*e).toFixed(1)+'%';
+        if(p<1)requestAnimationFrame(ptick);
+      })(pt0);
     }
     sweepLoaded();
   }).catch(()=>{});
