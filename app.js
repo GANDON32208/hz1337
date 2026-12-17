@@ -452,8 +452,8 @@ async function loadBuilds(heroId){
         a.m+=x.matches;a.w+=x.wins;
         agg.set(x.hero_build_id,a);
       }
-      const top=[...agg.entries()].map(([bid,a])=>({bid,m:a.m,wr:a.w/Math.max(1,a.m)}))
-        .sort((a,b)=>b.m-a.m).slice(0,CFG.BUILD_LIMIT);
+      const top=[...agg.entries()].map(([bid,a])=>({bid,m:a.m,wr:a.w/Math.max(1,a.m),score:a.m*(a.w/Math.max(1,a.m))}))
+        .sort((a,b)=>b.score-a.score).slice(0,CFG.BUILD_LIMIT);
       if(top.length){
         const loaded=await Promise.all(top.map(t=>
           fetch(`${API}/v1/builds/${heroId}/${t.bid}`)
