@@ -138,6 +138,20 @@
   .cta:hover{background:var(--accent);color:#fff}
   .cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;margin-top:8px;text-align:center;text-decoration:none}
   .cta.ghost:hover{border-color:var(--ink);background:transparent;color:var(--ink)}
+  /* скелетоны-загрузчики */
+  .skel{background:linear-gradient(90deg,var(--soft) 25%,var(--hover) 50%,var(--soft) 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:10px}
+  @keyframes shimmer{to{background-position:-200% 0}}
+  .skel-row{height:44px;border-radius:10px;margin-bottom:10px}
+  .skel-chip{width:118px;height:40px;border-radius:10px;display:inline-block;margin:0 8px 8px 0}
+  .skel-skill{width:52px;height:52px;display:inline-block;margin:0 8px 8px 0}
+
+  /* каскадное появление блоков */
+  .pop-in{animation:popIn .45s cubic-bezier(.22,.61,.36,1) both}
+  @keyframes popIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+  .item{transition:transform .18s cubic-bezier(.22,.61,.36,1),background .15s}
+  .item:hover{background:var(--hover);transform:translateX(5px)}
+
   .retry-btn{display:inline-block;width:auto;padding:9px 20px;margin-top:10px}
 
   /* общая «эпловская» кривая: быстрый старт, долгое мягкое торможение */

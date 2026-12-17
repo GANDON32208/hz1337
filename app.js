@@ -325,14 +325,18 @@ async function selectHero(id,opts){
   document.getElementById('heroFigure').src=h.img||'';
   document.getElementById('heroFigure').style.opacity=(h.img||h.bg)?'':'0';
   setHeroPageBg(h.bg||h.img);
+  popIn(document.getElementById('heroCard'),0);
   document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
   const skillRow=document.getElementById('skillRow');
-  skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Загрузка…</span>';
+  skillRow.innerHTML='<span class="skel skel-skill"></span>'.repeat(8);
   const listLoading=document.getElementById('listLoading');
   const itemList=document.getElementById('itemList');
-  itemList.innerHTML='';listLoading.style.display='block';listLoading.textContent='Загрузка билда…';
+  itemList.innerHTML='<div class="skel skel-row"></div>'.repeat(6);
+  listLoading.style.display='none';
+  const rankRow0=document.getElementById('rankRow');
+  if(rankRow0&&!rankRow0.children.length)rankRow0.innerHTML='<span class="skel skel-chip"></span>'.repeat(6);
   document.getElementById('buildName').textContent='Билд';
   document.getElementById('buildMeta').textContent='';
   document.getElementById('bswitch').innerHTML='';
@@ -672,6 +676,7 @@ function renderOrder(ids,meta){
     row.appendChild(el);
   });
   sweepLoaded();
+  popIn(row.parentElement,0);
 }
 function renderOrderStats(top){
   const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
@@ -755,6 +760,7 @@ function renderHeroRanks(heroId){
       row.appendChild(el);
     }
     document.getElementById('rankCard').style.display=any?'block':'none';
+    if(any)popIn(document.getElementById('rankCard'),60);
     const hw=document.getElementById('heroWr');
     if(any&&totalM>0){
       const ovr=Math.round(100*totalW/totalM);
@@ -787,6 +793,7 @@ function renderCounters(data){
   easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
   document.getElementById('counterMeta').textContent=(data.label||'')+' · клик откроет героя';
   card.style.display=any?'block':'none';
+  if(any)popIn(card,0);
   sweepLoaded();
 }
 
@@ -858,6 +865,14 @@ function setHeroPageBg(url){
 })();
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* плавное каскадное появление блока */
+function popIn(el,delay){
+  if(!el)return;
+  el.classList.remove('pop-in');void el.offsetWidth;
+  el.style.animationDelay=(delay||0)+'ms';
+  el.classList.add('pop-in');
+}
 
 /* плавное появление всех картинок */
 function sweepLoaded(){document.querySelectorAll('img').forEach(im=>{if(im.complete)im.classList.add('ld')})}
