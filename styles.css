@@ -82,7 +82,7 @@
   .strip-arrow.r{bottom:3px;left:50%;transform:translateX(-50%)}
 
   /* main layout */
-  .layout{display:grid;grid-template-columns:180px minmax(0,1.35fr) minmax(0,.72fr);gap:20px;margin-top:18px;align-items:start}
+  .layout{display:grid;grid-template-columns:180px minmax(0,1.6fr) minmax(0,.55fr);gap:20px;margin-top:18px;align-items:start}
   .layout>*{min-width:0}
   @media(max-width:940px){
     .layout{grid-template-columns:minmax(0,1fr)}
