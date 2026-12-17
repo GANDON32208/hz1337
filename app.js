@@ -31,8 +31,8 @@ async function loadItems(){
   for(const it of en){
     const ruIt=ruMap.get(it.id);
     const ruDesc=cleanDesc(ruIt&&ruIt.description&&(ruIt.description.desc||ruIt.description)||'');
-    // словарь русских подписей свойств (для узлов улучшений)
-    const pr=it.properties||{};
+    // словарь русских подписей свойств (для узлов улучшений) — из русской локализации
+    const pr=(ruIt&&ruIt.properties)||{};
     for(const k in pr)if(pr[k]&&pr[k].label&&!PROPS[k])PROPS[k]={label:pr[k].label,postfix:pr[k].postfix||''};
     if(it.type==='ability'&&it.hero!=null){
       if(it.class_name)ABILITY_BY_CLASS[it.class_name]=it.id;
