@@ -45,7 +45,7 @@
 
   /* hero search */
   .filter-row{margin-top:2px}
-  .hero-filter{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;width:min(280px,100%);outline:none;font-family:inherit;transition:.2s}
+  .hero-filter{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;width:min(280px,100%);outline:none;font-family:inherit;transition:.2s}
   .hero-filter:focus{border-color:var(--ink)}
   .hero-filter::placeholder{color:var(--muted)}
 

@@ -792,6 +792,8 @@ function renderCounters(data){
 
 /* ---------- плавающий тултип ---------- */
 const tipEl=document.getElementById('tip');
+const isTouchDev=window.matchMedia&&matchMedia('(hover: none)').matches;
+let tipAuto=null;
 function showTip(ab,e){
   const st=[];
   if(ab.cd&&ab.cd!=='0')st.push('КД: '+ab.cd+' с');
@@ -801,6 +803,8 @@ function showTip(ab,e){
     (st.length?`<div class="tstats">${st.map(s=>`<span>${escapeHtml(s)}</span>`).join('')}</div>`:'');
   tipEl.style.display='block';
   moveTip(e);
+  clearTimeout(tipAuto);
+  if(isTouchDev)tipAuto=setTimeout(hideTip,4000); // на тач нет mouseleave — прячем сами
 }
 function moveTip(e){
   const r=tipEl.getBoundingClientRect();
@@ -810,7 +814,9 @@ function moveTip(e){
   tipEl.style.left=Math.max(8,x)+'px';
   tipEl.style.top=Math.max(8,y)+'px';
 }
-function hideTip(){if(tipEl)tipEl.style.display='none'}
+function hideTip(){if(tipEl)tipEl.style.display='none';clearTimeout(tipAuto)}
+// на тач: тап мимо скилла закрывает тултип
+document.addEventListener('touchstart',e=>{if(!e.target.closest('.skill'))hideTip()},{passive:true});
 
 /* фон страницы — размытый арт героя */
 function setHeroPageBg(url){
