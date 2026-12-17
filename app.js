@@ -72,7 +72,7 @@ function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k+'_'+CACHE_V,JSON.str
   const suf='_'+CACHE_V;
   for(let i=localStorage.length-1;i>=0;i--){
     const k=localStorage.key(i);
-    if(k&&k.startsWith('hz1337:')&&!k.endsWith(suf)&&!k.startsWith('hz1337:theme'))localStorage.removeItem(k);
+    if(k&&k.startsWith('hz1337:')&&!k.endsWith(suf)&&!k.startsWith('hz1337:theme')&&!k.startsWith('hz1337:cursor_'))localStorage.removeItem(k);
   }
 }catch(e){}})();
 
@@ -157,9 +157,6 @@ function axisV(strip){return getComputedStyle(strip).flexDirection.startsWith('c
 function centerScrollFor(strip,el){
   if(axisV(strip))return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
   return el.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;
-}
-function centerScrollForV(strip,el){
-  return el.offsetTop+el.offsetHeight/2-strip.clientHeight/2;
 }
 /* перетаскивание мышью с инерцией (на тач — нативный скролл) */
 function makeDragScroller(strip){
