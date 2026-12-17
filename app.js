@@ -920,7 +920,7 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
 
 /* ---------- курсор: старый кинжал Cultist Sacrifice, повёрнут на 180° ---------- */
 (function(){
-  const SIZE=40,HOTX=9,HOTY=9,KEY='cursor_v2';
+  const SRC=56,OUT=60,HOTX=12,HOTY=12,KEY='cursor_v3';
   function applyCursor(dataUrl){
     const st=document.createElement('style');
     st.id='daggerCursor';
@@ -932,12 +932,12 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
   const img=new Image();
   img.onload=()=>{
     try{
-      const cv=document.createElement('canvas');cv.width=SIZE;cv.height=SIZE;
+      const cv=document.createElement('canvas');cv.width=SRC;cv.height=SRC;
       const ctx=cv.getContext('2d');
-      ctx.drawImage(img,0,0,SIZE,SIZE);
-      const d=ctx.getImageData(0,0,SIZE,SIZE),px=d.data;
+      ctx.drawImage(img,0,0,SRC,SRC);
+      const d=ctx.getImageData(0,0,SRC,SRC),px=d.data;
       // цвет фона плитки — усредняем углы
-      const corners=[0,(SIZE-1)*4,((SIZE-1)*SIZE)*4,(SIZE*SIZE-1)*4];
+      const corners=[0,(SRC-1)*4,((SRC-1)*SRC)*4,(SRC*SRC-1)*4];
       let br=0,bgc=0,bb=0;corners.forEach(o=>{br+=px[o];bgc+=px[o+1];bb+=px[o+2]});br/=4;bgc/=4;bb/=4;
       const TOL=48;
       for(let i=0;i<px.length;i+=4){
@@ -946,10 +946,10 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
         px[i+3]=Math.min(px[i+3],a);
       }
       ctx.putImageData(d,0,0);
-      // поворот на 135° (вверх-влево, как обычный курсор)
-      const cv2=document.createElement('canvas');cv2.width=SIZE;cv2.height=SIZE;
+      // поворот на 135° (вверх-влево, как обычный курсор) на большем холсте — без обрезки
+      const cv2=document.createElement('canvas');cv2.width=OUT;cv2.height=OUT;
       const c2=cv2.getContext('2d');
-      c2.translate(SIZE,SIZE);c2.rotate(Math.PI*0.75);c2.drawImage(cv,0,0);
+      c2.translate(OUT/2,OUT/2);c2.rotate(Math.PI*0.75);c2.drawImage(cv,-SRC/2,-SRC/2);
       const url=cv2.toDataURL('image/png');
       try{localStorage.setItem('hz1337:'+KEY,url)}catch(e){}
       applyCursor(url);
