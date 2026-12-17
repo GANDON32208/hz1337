@@ -460,6 +460,12 @@ async function selectHero(id,opts){
   }
 }
 
+/* имя категории как в игре: #Citadel_HeroBuilds_MidGame → Mid Game */
+function catDisplayName(n){
+  let s=String(n).replace(/^#Citadel_HeroBuilds_/i,'');
+  return s.replace(/([a-z\d])([A-Z])/g,'$1 $2');
+}
+
 /* ---------- популярные билды (Европа: топ-игроки) ---------- */
 let heroBuilds=[];
 const euBuildCache={};
@@ -599,7 +605,7 @@ function renderBuild(data){
     resolved.forEach(it=>names.push(it.name));
     const g=document.createElement('div');
     g.className='igroup';
-    g.innerHTML=`<div class="cat">${escapeHtml(c.name)}</div>`;
+    g.innerHTML=`<div class="cat">${escapeHtml(catDisplayName(c.name))}</div>`;
     stag(g.firstChild);
     for(const it of resolved){
       const row=document.createElement('div');
