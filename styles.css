@@ -74,7 +74,7 @@
   html[data-theme="light"] .hero-chip:hover{border-color:#c9c9c6}
   .hero-chip.active{transform:scale(1);opacity:1;border-color:rgba(255,255,255,.35);box-shadow:0 6px 22px rgba(0,0,0,.35)}
   html[data-theme="light"] .hero-chip.active{border-color:var(--ink);box-shadow:0 6px 20px rgba(0,0,0,.18)}
-  .strip-arrow{position:absolute;z-index:3;width:44px;height:44px;border-radius:50%;background:var(--btn-bg);color:var(--btn-fg);border:1px solid transparent;cursor:pointer;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:background .2s,color .2s,box-shadow .2s}
+  .strip-arrow{position:absolute;z-index:3;width:44px;height:44px;border-radius:50%;background:var(--btn-bg);color:var(--btn-fg);border:1px solid transparent;cursor:var(--cur),pointer;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:background .2s,color .2s,box-shadow .2s,opacity .25s}
   .strip-arrow:hover{background:var(--accent);color:#fff;box-shadow:0 6px 22px rgba(232,64,13,.45)}
   .strip-arrow:hover.l{transform:translateX(-50%) scale(1.12)}
   .strip-arrow:hover.r{transform:translateX(-50%) scale(1.12)}

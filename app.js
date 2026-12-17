@@ -325,8 +325,19 @@ function renderStrip(){
     document.getElementById('stripL').textContent=vert?'↑':'←';
     document.getElementById('stripR').textContent=vert?'↓':'→';
   }
+  // прятать стрелки на краях ленты: в начале нет ↑, в конце нет ↓
+  function updateArrows(){
+    const v=axisV(strip);
+    const max=v?strip.scrollHeight-strip.clientHeight:strip.scrollWidth-strip.clientWidth;
+    const pos=v?strip.scrollTop:strip.scrollLeft;
+    const l=document.getElementById('stripL'),r=document.getElementById('stripR');
+    if(l){l.style.opacity=pos<=2?'0':'1';l.style.pointerEvents=pos<=2?'none':'auto'}
+    if(r){r.style.opacity=pos>=max-2?'0':'1';r.style.pointerEvents=pos>=max-2?'none':'auto'}
+  }
   syncArrowDirs();
-  window.addEventListener('resize',()=>{clearTimeout(window.__arT);window.__arT=setTimeout(syncArrowDirs,150)});
+  updateArrows();
+  strip.addEventListener('scroll',()=>{requestAnimationFrame(updateArrows)},{passive:true});
+  window.addEventListener('resize',()=>{clearTimeout(window.__arT);window.__arT=setTimeout(()=>{syncArrowDirs();updateArrows()},150)});
   sweepLoaded();
 }
 function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:null}
