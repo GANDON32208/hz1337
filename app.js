@@ -13,7 +13,13 @@ const CFG={
 const CACHE_V='cv5'; // единая версия формата кеша — бампать при изменении структуры
 /* возвращаем оригинальные названия переименованным билдам */
 const BUILD_NAME_OVERRIDES={
-  448516:'420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL'
+};
+/* подмена билдов: настоящий контент по ID (авторы переименовывают/удаляют свои билды) */
+const BUILD_ID_OVERRIDES={
+  13:{ // Haze: настоящий 420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL
+    remove:448516,
+    add:{id:981475,name:'420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL'}
+  }
 };
 
 async function loadHeroes(){
@@ -482,6 +488,15 @@ async function loadBuilds(heroId){
     result=(ok.length?ok:r).slice(0,6);
   }
   result.forEach(x=>{const o=BUILD_NAME_OVERRIDES[x.hero_build.hero_build_id];if(o)x.hero_build.name=o});
+  // подмена: настоящий контент вместо переименованных/удалённых билдов
+  const ov=BUILD_ID_OVERRIDES[heroId];
+  if(ov){
+    result=result.filter(x=>x.hero_build.hero_build_id!==ov.remove);
+    if(!result.some(x=>x.hero_build.hero_build_id===ov.add.id)){
+      const d=await jget(`${API}/v1/builds/${heroId}/${ov.add.id}`,null);
+      if(d&&d.hero_build){d.hero_build.name=ov.add.name;result.push({hero_build:d.hero_build,num_favorites:d.num_favorites,community:true})}
+    }
+  }
   euBuildCache[heroId]=result;
   // дубли имён не показываем
   const seen=new Set();
