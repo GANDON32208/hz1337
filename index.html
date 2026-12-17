@@ -13,6 +13,12 @@
 </head>
 <body>
 <div class="page-bg" id="pageBg"><img id="pageBgImg" alt=""></div>
+<div class="minihead" id="miniHead">
+  <img id="mhImg" alt="">
+  <span class="n" id="mhName"></span>
+  <span class="hwr mid" id="mhWr" style="display:none"></span>
+  <button class="to-top" id="toTop" title="Наверх">↑ Наверх</button>
+</div>
 <div class="wrap">
   <header>
     <div class="logo"><span class="dot"></span>hz1337 <span>/ Deadlock билды</span></div>
@@ -34,7 +40,7 @@
     </div>
 
     <div>
-      <div class="hero-card" id="heroCard">
+      <div class="hero-card frame-corners" id="heroCard">
         <img class="cardbg" id="heroCardBg" alt="">
         <img class="main" id="heroImg" alt="">
         <img class="figure" id="heroFigure" alt="">
@@ -60,7 +66,7 @@
       </div>
     </div>
 
-    <div class="sidebar">
+    <div class="sidebar frame-corners">
       <div class="build-head">
         <div>
           <div class="name" id="buildName">Билд</div>
@@ -84,6 +90,7 @@
       </div>
       <button class="cta" id="copyBtn">Скопировать предметы билда</button>
       <button class="cta ghost" id="copyIdBtn" title="ID билда из игрового редактора">Скопировать ID билда</button>
+      <button class="cta ghost" id="shareBtn">📸 Скачать карточку билда</button>
       <div id="itemList"></div>
       <div class="loading" id="listLoading">Загрузка данных игры…</div>
     </div>

@@ -2,12 +2,14 @@
     --bg:#f4f4f3; --card:#ffffff; --ink:#111111; --muted:#6b6b6b; --line:#e4e4e2;
     --accent:#e8400d; --weapon:#e05c4a; --vitality:#5cb87a; --spirit:#a06ee0;
     --hover:#f0f0ee; --soft:#fafafa; --btn-bg:#111111; --btn-fg:#ffffff; --ink2:#333333;
+    --corner:rgba(17,17,17,.3);
     --bgfade:rgba(244,244,243,.92);
     --radius:14px;
   }
   html[data-theme="dark"]{
     --bg:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#30363d;
     --hover:#21262d; --soft:#1c2129; --btn-bg:#e6edf3; --btn-fg:#0d1117; --ink2:#c9d1d9;
+    --corner:rgba(230,237,243,.32);
     --bgfade:rgba(10,14,20,.92);
   }
   *{margin:0;padding:0;box-sizing:border-box}
@@ -149,10 +151,47 @@
   .pop-in{animation:popIn .45s cubic-bezier(.22,.61,.36,1) both}
   @keyframes popIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
-  .item{transition:transform .18s cubic-bezier(.22,.61,.36,1),background .15s}
+  .item{transition:transform .18s cubic-bezier(.22,.61,.36,1),background .15s;animation:popIn .3s cubic-bezier(.22,.61,.36,1) both;animation-delay:calc(var(--i,0)*35ms)}
   .item:hover{background:var(--hover);transform:translateX(5px)}
 
   .retry-btn{display:inline-block;width:auto;padding:9px 20px;margin-top:10px}
+
+  /* кастомный курсор-перекрестье (как в Deadlock) */
+  html{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><g stroke='rgba(0,0,0,.55)' stroke-width='3.6' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><g stroke='white' stroke-width='1.8' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><circle cx='15' cy='15' r='2.2' fill='white' stroke='rgba(0,0,0,.55)' stroke-width='1'/></svg>") 15 15, auto}
+  button,a,.hero-chip,.item,.cchip{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><g stroke='rgba(0,0,0,.55)' stroke-width='3.6' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><g stroke='white' stroke-width='1.8' stroke-linecap='round'><path d='M15 3v7M15 20v7M3 15h7M20 15h7'/></g><circle cx='15' cy='15' r='2.6' fill='%23e8400d' stroke='white' stroke-width='1.2'/></svg>") 15 15, pointer}
+
+  /* мини-шапка при скролле */
+  .minihead{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:10px;padding:8px 18px;
+    background:rgba(13,17,23,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+    transform:translateY(-110%);transition:transform .35s cubic-bezier(.22,.61,.36,1)}
+  html[data-theme="light"] .minihead{background:rgba(244,244,243,.9)}
+  .minihead.show{transform:none}
+  .minihead img{width:36px;height:36px;border-radius:9px;background:#0d0d0d}
+  .minihead .n{font-family:var(--font-head);font-weight:600;font-size:16px}
+  .minihead .hwr{margin:0 0 0 6px;font-size:12.5px;background:transparent;border:1px solid var(--line)}
+  .minihead .to-top{margin-left:auto;font-family:var(--font-head);font-weight:600;font-size:13px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--btn-bg);color:var(--btn-fg);cursor:pointer;transition:.2s}
+  .minihead .to-top:hover{background:var(--accent);color:#fff}
+
+  /* декоративные уголки в духе игрового UI */
+  .frame-corners{position:relative}
+  .frame-corners::before,.frame-corners::after{content:'';position:absolute;width:15px;height:15px;z-index:3;pointer-events:none;opacity:.55}
+  .frame-corners::before{top:5px;left:5px;border-top:2px solid var(--corner);border-left:2px solid var(--corner)}
+  .frame-corners::after{bottom:5px;right:5px;border-bottom:2px solid var(--corner);border-right:2px solid var(--corner)}
+
+  /* каскад предметов */
+  .item.stagger{animation:popIn .32s cubic-bezier(.22,.61,.36,1) both}
+
+  /* слайд героя при смене */
+  .hero-card.slide-in img.figure{animation:figIn .55s cubic-bezier(.22,.61,.36,1) both}
+  .hero-card.slide-in img.main{animation:bgIn .55s cubic-bezier(.22,.61,.36,1) both}
+  @keyframes figIn{from{opacity:0;transform:translateX(70px)}to{opacity:1;transform:none}}
+  @keyframes bgIn{from{opacity:0;transform:scale(1.22)}to{opacity:1;transform:scale(1.12)}}
+
+  /* бары в тултипах скиллов */
+  .tip .tstat{margin-bottom:7px}
+  .tip .tstat span{font-size:11px;color:#9aa4b0;display:block;margin-bottom:3px}
+  .tip .tstat i{display:block;height:3px;border-radius:2px;background:linear-gradient(90deg,#58a6ff,#bc8cff)}
+  .tip .tstat.dur i{background:linear-gradient(90deg,#3fb950,#7ee2a0)}
 
   /* общая «эпловская» кривая: быстрый старт, долгое мягкое торможение */
   :root{

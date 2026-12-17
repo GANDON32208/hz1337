@@ -326,6 +326,13 @@ async function selectHero(id,opts){
   document.getElementById('heroFigure').style.opacity=(h.img||h.bg)?'':'0';
   setHeroPageBg(h.bg||h.img);
   popIn(document.getElementById('heroCard'),0);
+  // слайд-анимация слоёв карточки при смене героя
+  const hc=document.getElementById('heroCard');
+  hc.classList.remove('slide-in');void hc.offsetWidth;hc.classList.add('slide-in');
+  // мини-шапка
+  document.getElementById('mhImg').src=h.small||'';
+  document.getElementById('mhName').textContent=h.name;
+  document.getElementById('mhWr').style.display='none';
   document.getElementById('heroName').textContent=h.name;
   document.getElementById('heroRole').textContent=h.role;
 
@@ -821,11 +828,11 @@ const isTouchDev=window.matchMedia&&matchMedia('(hover: none)').matches;
 let tipAuto=null;
 function showTip(ab,e){
   const st=[];
-  if(ab.cd&&ab.cd!=='0')st.push('КД: '+ab.cd+' с');
-  if(ab.dur&&ab.dur!=='0')st.push('длительность: '+ab.dur+' с');
+  if(ab.cd&&ab.cd!=='0')st.push({l:'Перезарядка',v:ab.cd+' с',p:Math.min(100,ab.cd/60*100),c:''});
+  if(ab.dur&&ab.dur!=='0')st.push({l:'Длительность',v:ab.dur+' с',p:Math.min(100,ab.dur/15*100),c:'dur'});
   tipEl.innerHTML=`<div class="tn"><img src="${ab.img}" alt="">${escapeHtml(ab.name)}</div>`+
     (ab.desc?`<div class="td">${escapeHtml(ab.desc)}</div>`:'')+
-    (st.length?`<div class="tstats">${st.map(s=>`<span>${escapeHtml(s)}</span>`).join('')}</div>`:'');
+    (st.length?`<div class="tstats">${st.map(s=>`<div class="tstat ${s.c}"><span>${escapeHtml(s.l)} · ${escapeHtml(s.v)}</span><i style="width:${s.p.toFixed(0)}%"></i></div>`).join('')}</div>`:'');
   tipEl.style.display='block';
   moveTip(e);
   clearTimeout(tipAuto);
@@ -907,3 +914,94 @@ function showFatal(msg){
   el.style.display='block';
 }
 init().catch(e=>showFatal('Не удалось загрузить данные: '+e.message));
+
+/* ---------- мини-шапка при скролле ---------- */
+(function(){
+  const mh=document.getElementById('miniHead');
+  const card=document.getElementById('heroCard');
+  const obs=new IntersectionObserver(es=>{
+    es.forEach(x=>mh.classList.toggle('show',!x.isIntersecting&&x.boundingClientRect.top<0));
+  },{threshold:0});
+  obs.observe(card);
+  document.getElementById('toTop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+})();
+
+/* ---------- карточка билда для шаринга (canvas → PNG) ---------- */
+(function(){
+  const btn=document.getElementById('shareBtn');
+  const loadImg=src=>new Promise(res=>{
+    const i=new Image();i.crossOrigin='anonymous';
+    i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;
+  });
+  btn.addEventListener('click',async()=>{
+    if(!currentBuild)return;
+    const old=btn.textContent;
+    btn.textContent='Рисую…';
+    try{
+      const b=currentBuild.hero_build;
+      const h=HEROES.find(x=>x.id===b.hero_id);
+      const W=1200,H=675;
+      const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      const ctx=cv.getContext('2d');
+      ctx.fillStyle='#0d1117';ctx.fillRect(0,0,W,H);
+      // фоновый арт + портрет справа
+      const cardArt=await loadImg(h.img||'');
+      if(cardArt){
+        const ph=H,pw=ph*cardArt.width/cardArt.height;
+        ctx.drawImage(cardArt,W-pw,0,pw,H);
+        const g=ctx.createLinearGradient(W-pw,0,W-pw*0.62,0);
+        g.addColorStop(0,'rgba(13,17,23,0)');g.addColorStop(1,'rgba(13,17,23,1)');
+        ctx.fillStyle=g;ctx.fillRect(W-pw,0,pw*0.62,H);
+      }
+      const bg=await loadImg(h.bg||'');
+      if(bg){ctx.globalAlpha=0.22;ctx.drawImage(bg,0,0,W,H);ctx.globalAlpha=1}
+      const g2=ctx.createLinearGradient(0,0,W*0.62,0);
+      g2.addColorStop(0,'rgba(13,17,23,.94)');g2.addColorStop(1,'rgba(13,17,23,0)');
+      ctx.fillStyle=g2;ctx.fillRect(0,0,W*0.62,H);
+      // заголовок
+      ctx.fillStyle='#e6edf3';
+      ctx.font='600 62px Oswald, sans-serif';
+      ctx.fillText(h.name.toUpperCase(),48,118);
+      ctx.font='400 24px Oswald, sans-serif';
+      ctx.fillStyle='#8b949e';
+      ctx.fillText(h.role||'',48,158);
+      // винрейт
+      const wr=document.getElementById('heroWr').textContent;
+      ctx.font='600 30px Oswald, sans-serif';
+      ctx.fillStyle='#3fb950';
+      ctx.fillText(wr,48,214);
+      // билд
+      ctx.font='500 20px Oswald, sans-serif';
+      ctx.fillStyle='#6b7683';
+      ctx.fillText('БИЛД: '+b.name.slice(0,48),48,262);
+      // предметы
+      const rows=[...document.querySelectorAll('.item')].slice(0,9);
+      let y=322;
+      for(const row of rows){
+        const src=row.querySelector('img').src;
+        const im=await loadImg(src);
+        if(im){ctx.drawImage(im,48,y-27,42,42)}
+        ctx.fillStyle='#e6edf3';
+        ctx.font='600 23px Oswald, sans-serif';
+        ctx.fillText(row.querySelector('.n').textContent,106,y);
+        const p=row.querySelector('.p').textContent;
+        if(p){ctx.font='400 18px Oswald, sans-serif';ctx.fillStyle='#6b7683';ctx.fillText(p,106,y+24)}
+        y+=60;
+      }
+      // футер
+      ctx.font='500 20px Oswald, sans-serif';
+      ctx.fillStyle='#6b7683';
+      ctx.fillText('hz1337 · gandon32208.github.io/hz1337',48,H-34);
+      const a=document.createElement('a');
+      a.download='build-'+h.name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'-')+'.png';
+      a.href=cv.toDataURL('image/png');
+      a.click();
+      btn.textContent='Скачано ✓';
+      setTimeout(()=>btn.textContent=old,1500);
+    }catch(e){
+      console.warn('share error',e);
+      btn.textContent='Не получилось — попробуй ещё раз';
+      setTimeout(()=>btn.textContent=old,2500);
+    }
+  });
+})();
