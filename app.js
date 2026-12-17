@@ -918,6 +918,48 @@ function showFatal(msg){
 }
 init().catch(e=>showFatal('Не удалось загрузить данные: '+e.message));
 
+/* ---------- курсор: старый кинжал Cultist Sacrifice, повёрнут на 180° ---------- */
+(function(){
+  const WAYBACK='https://web.archive.org/web/20250707144603im_/https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/cultist_sacrifice.png';
+  const SIZE=40,HOTX=20,HOTY=4,KEY='cursor_v1';
+  function applyCursor(dataUrl){
+    const st=document.createElement('style');
+    st.id='daggerCursor';
+    st.textContent='html{cursor:url("'+dataUrl+'") '+HOTX+' '+HOTY+',auto}button,a,.hero-chip,.item,.cchip{cursor:url("'+dataUrl+'") '+HOTX+' '+HOTY+',pointer}';
+    document.head.appendChild(st);
+  }
+  let cached=null;try{cached=localStorage.getItem('hz1337:'+KEY)}catch(e){}
+  if(cached){applyCursor(cached);return}
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{
+    try{
+      const cv=document.createElement('canvas');cv.width=SIZE;cv.height=SIZE;
+      const ctx=cv.getContext('2d');
+      ctx.drawImage(img,0,0,SIZE,SIZE);
+      const d=ctx.getImageData(0,0,SIZE,SIZE),px=d.data;
+      // цвет фона плитки — усредняем углы
+      const corners=[0,(SIZE-1)*4,((SIZE-1)*SIZE)*4,(SIZE*SIZE-1)*4];
+      let br=0,bgc=0,bb=0;corners.forEach(o=>{br+=px[o];bgc+=px[o+1];bb+=px[o+2]});br/=4;bgc/=4;bb/=4;
+      const TOL=48;
+      for(let i=0;i<px.length;i+=4){
+        const dist=Math.hypot(px[i]-br,px[i+1]-bgc,px[i+2]-bb);
+        const a=dist<TOL?0:dist<TOL+40?(dist-TOL)/40*255:255;
+        px[i+3]=Math.min(px[i+3],a);
+      }
+      ctx.putImageData(d,0,0);
+      // поворот на 180°
+      const cv2=document.createElement('canvas');cv2.width=SIZE;cv2.height=SIZE;
+      const c2=cv2.getContext('2d');
+      c2.translate(SIZE,SIZE);c2.rotate(Math.PI);c2.drawImage(cv,0,0);
+      const url=cv2.toDataURL('image/png');
+      try{localStorage.setItem('hz1337:'+KEY,url)}catch(e){}
+      applyCursor(url);
+    }catch(e){console.warn('курсор не собрался:',e)}
+  };
+  img.onerror=()=>{}; // тихо оставляем прежний курсор
+  img.src=WAYBACK;
+})();
+
 /* ---------- мини-шапка при скролле ---------- */
 (function(){
   const mh=document.getElementById('miniHead');
