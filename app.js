@@ -50,7 +50,7 @@ let currentHero=null, currentBuild=null;
 function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k+'_'+CACHE_V));if(v&&Date.now()-v.t<CACHE_TTL)return v.d}catch(e){}return null}
 function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k+'_'+CACHE_V,JSON.stringify({t:Date.now(),d}))}catch(e){}}
 // подчищаем ключи старых форматов кеша
-(function(){try{['heroes','heroes_v2','heroes_v3','items','items_v2','items_v3','items_ru_v1','ranks_v1','items_slim_v2','cursor_v1'].forEach(k=>localStorage.removeItem('hz1337:'+k))}catch(e){}})();
+(function(){try{['heroes','heroes_v2','heroes_v3','items','items_v2','items_v3','items_ru_v1','ranks_v1','items_slim_v2','cursor_v1','cursor_v2','cursor_v3'].forEach(k=>localStorage.removeItem('hz1337:'+k))}catch(e){}})();
 
 /* ---------- тема ---------- */
 function applyTheme(t){
@@ -920,7 +920,7 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
 
 /* ---------- курсор: старый кинжал Cultist Sacrifice, повёрнут на 180° ---------- */
 (function(){
-  const SRC=56,OUT=60,HOTX=12,HOTY=12,KEY='cursor_v3';
+  const SRC=56,OUT=60,HOTX=12,HOTY=12,KEY='cursor_v4';
   function applyCursor(dataUrl){
     const st=document.createElement('style');
     st.id='daggerCursor';
@@ -934,6 +934,7 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
     try{
       const cv=document.createElement('canvas');cv.width=SRC;cv.height=SRC;
       const ctx=cv.getContext('2d');
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
       ctx.drawImage(img,0,0,SRC,SRC);
       const d=ctx.getImageData(0,0,SRC,SRC),px=d.data;
       // цвет фона плитки — усредняем углы
@@ -941,14 +942,19 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
       let br=0,bgc=0,bb=0;corners.forEach(o=>{br+=px[o];bgc+=px[o+1];bb+=px[o+2]});br/=4;bgc/=4;bb/=4;
       const TOL=48;
       for(let i=0;i<px.length;i+=4){
-        const dist=Math.hypot(px[i]-br,px[i+1]-bgc,px[i+2]-bb);
-        const a=dist<TOL?0:dist<TOL+40?(dist-TOL)/40*255:255;
+        const r0=px[i],g0=px[i+1],b0=px[i+2];
+        const dist=Math.hypot(r0-br,g0-bgc,b0-bb);
+        // резкий край (короткая растушёвка) — чётче контур
+        let a=dist<TOL?0:dist<TOL+16?(dist-TOL)/16*255:255;
+        // красные капли — убрать
+        if(r0>110&&r0>g0+45&&r0>b0+45)a=0;
         px[i+3]=Math.min(px[i+3],a);
       }
       ctx.putImageData(d,0,0);
       // поворот на 135° (вверх-влево, как обычный курсор) на большем холсте — без обрезки
       const cv2=document.createElement('canvas');cv2.width=OUT;cv2.height=OUT;
       const c2=cv2.getContext('2d');
+      c2.imageSmoothingEnabled=true;c2.imageSmoothingQuality='high';
       c2.translate(OUT/2,OUT/2);c2.rotate(Math.PI*0.75);c2.drawImage(cv,-SRC/2,-SRC/2);
       const url=cv2.toDataURL('image/png');
       try{localStorage.setItem('hz1337:'+KEY,url)}catch(e){}
