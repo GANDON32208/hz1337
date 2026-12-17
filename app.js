@@ -920,7 +920,6 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
 
 /* ---------- курсор: старый кинжал Cultist Sacrifice, повёрнут на 180° ---------- */
 (function(){
-  const WAYBACK='https://web.archive.org/web/20250707144603im_/https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/cultist_sacrifice.png';
   const SIZE=40,HOTX=20,HOTY=4,KEY='cursor_v1';
   function applyCursor(dataUrl){
     const st=document.createElement('style');
@@ -930,7 +929,7 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
   }
   let cached=null;try{cached=localStorage.getItem('hz1337:'+KEY)}catch(e){}
   if(cached){applyCursor(cached);return}
-  const img=new Image();img.crossOrigin='anonymous';
+  const img=new Image();
   img.onload=()=>{
     try{
       const cv=document.createElement('canvas');cv.width=SIZE;cv.height=SIZE;
@@ -957,7 +956,7 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
     }catch(e){console.warn('курсор не собрался:',e)}
   };
   img.onerror=()=>{}; // тихо оставляем прежний курсор
-  img.src=WAYBACK;
+  img.src='dagger.png';
 })();
 
 /* ---------- мини-шапка при скролле ---------- */
