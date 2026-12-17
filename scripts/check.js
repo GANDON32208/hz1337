@@ -29,10 +29,10 @@ const missing = ids.filter(id => !html.includes('id="' + id + '"') && !js.includ
 if (missing.length) fail('ID из app.js отсутствуют в index.html: ' + missing.join(', '));
 else ok('все ' + ids.length + ' ID из app.js есть в разметке');
 
-// 4. подключены стили и скрипт
-if (html.includes('href="styles.css"')) ok('styles.css подключён');
+// 4. подключены стили и скрипт (допускается ?v=… для сброса кеша)
+if (/href="styles\.css(\?[^"]*)?"/.test(html)) ok('styles.css подключён');
 else fail('styles.css не подключён');
-if (html.includes('src="app.js"')) ok('app.js подключён');
+if (/src="app\.js(\?[^"]*)?"/.test(html)) ok('app.js подключён');
 else fail('app.js не подключён');
 
 // 5. нет утечек токенов
