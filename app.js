@@ -1,6 +1,6 @@
 const API='https://api.deadlock-api.com';
 const CACHE_TTL=12*60*60*1000;
-const CACHE_V='cv3'; // единая версия формата кеша — бампать при изменении структуры
+const CACHE_V='cv4'; // единая версия формата кеша — бампать при изменении структуры
 
 async function loadHeroes(){
   const c=cacheGet('heroes');
@@ -20,7 +20,12 @@ async function loadHeroes(){
 /* предметы: имена — английские, описания — русские (лёгкий кеш) */
 async function loadItems(){
   const c=cacheGet('items_slim_v2');
-  if(c)return c;
+  if(c){
+    // восстановить карту класс → id из кеша
+    ABILITY_BY_CLASS={};
+    for(const id in c.abilities){const a=c.abilities[id];if(a.cls)ABILITY_BY_CLASS[a.cls]=+id}
+    return c;
+  }
   const [en,ru]=await Promise.all([
     fetch(API+'/v1/assets/items?language=english').then(r=>r.json()),
     fetch(API+'/v1/assets/items?language=russian').then(r=>r.json())
@@ -37,6 +42,7 @@ async function loadItems(){
     if(it.type==='ability'&&it.hero!=null){
       if(it.class_name)ABILITY_BY_CLASS[it.class_name]=it.id;
       out.abilities[it.id]={name:(ruIt&&ruIt.name)||it.name,img:it.image_webp||it.image,
+        cls:it.class_name,
         desc:ruDesc||cleanDesc(it.description&&it.description.desc||''),
         cd:it.properties&&it.properties.AbilityCooldown?it.properties.AbilityCooldown.value:null,
         dur:it.properties&&it.properties.AbilityDuration?it.properties.AbilityDuration.value:null,
