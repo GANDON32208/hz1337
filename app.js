@@ -920,7 +920,7 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
 
 /* ---------- курсор: старый кинжал Cultist Sacrifice, повёрнут на 180° ---------- */
 (function(){
-  const SIZE=40,HOTX=20,HOTY=4,KEY='cursor_v1';
+  const SIZE=40,HOTX=9,HOTY=9,KEY='cursor_v2';
   function applyCursor(dataUrl){
     const st=document.createElement('style');
     st.id='daggerCursor';
@@ -946,10 +946,10 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
         px[i+3]=Math.min(px[i+3],a);
       }
       ctx.putImageData(d,0,0);
-      // поворот на 180°
+      // поворот на 135° (вверх-влево, как обычный курсор)
       const cv2=document.createElement('canvas');cv2.width=SIZE;cv2.height=SIZE;
       const c2=cv2.getContext('2d');
-      c2.translate(SIZE,SIZE);c2.rotate(Math.PI);c2.drawImage(cv,0,0);
+      c2.translate(SIZE,SIZE);c2.rotate(Math.PI*0.75);c2.drawImage(cv,0,0);
       const url=cv2.toDataURL('image/png');
       try{localStorage.setItem('hz1337:'+KEY,url)}catch(e){}
       applyCursor(url);
