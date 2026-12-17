@@ -11,6 +11,10 @@ const CFG={
   BUILD_LIMIT:5,           // сколько EU-билдов показывать
 };
 const CACHE_V='cv5'; // единая версия формата кеша — бампать при изменении структуры
+/* возвращаем оригинальные названия переименованным билдам */
+const BUILD_NAME_OVERRIDES={
+  448516:'420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL'
+};
 
 async function loadHeroes(){
   const c=cacheGet('heroes');
@@ -477,6 +481,7 @@ async function loadBuilds(heroId){
     const ok=r.filter(b=>/[A-Za-z]{3}/.test(b.hero_build.name)&&/[A-Za-z]/.test(b.hero_build.description||''));
     result=(ok.length?ok:r).slice(0,6);
   }
+  result.forEach(x=>{const o=BUILD_NAME_OVERRIDES[x.hero_build.hero_build_id];if(o)x.hero_build.name=o});
   euBuildCache[heroId]=result;
   // дубли имён не показываем
   const seen=new Set();
