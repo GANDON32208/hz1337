@@ -478,6 +478,9 @@ async function loadBuilds(heroId){
     result=(ok.length?ok:r).slice(0,6);
   }
   euBuildCache[heroId]=result;
+  // дубли имён не показываем
+  const seen=new Set();
+  result=result.filter(x=>{const n=(x.hero_build.name||'').toLowerCase().trim();if(seen.has(n))return false;seen.add(n);return true});
   return result;
 }
 function renderBuildSwitcher(){
