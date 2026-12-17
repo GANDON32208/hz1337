@@ -43,8 +43,7 @@
   /* header */
   header{padding:22px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}
   .brand{display:flex;align-items:center;gap:13px}
-  .brand .mark{filter:drop-shadow(0 2px 12px rgba(232,64,13,.4))}
-  .brand .ticks{animation:spin 14s linear infinite;transform-origin:23px 23px}
+  .brand .mark{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 2px 12px rgba(232,64,13,.4));animation:spin 14s linear infinite;transform-origin:50% 50%}
   @keyframes spin{to{transform:rotate(360deg)}}
   .bname{font-family:var(--font-head);font-weight:700;font-size:23px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
   .bname em{font-style:normal;color:transparent;background:linear-gradient(90deg,#e8400d,#58a6ff);-webkit-background-clip:text;background-clip:text}
