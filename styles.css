@@ -171,6 +171,7 @@
 
   .item{transition:transform .18s cubic-bezier(.22,.61,.36,1),background .15s;animation:popIn .3s cubic-bezier(.22,.61,.36,1) both;animation-delay:calc(var(--i,0)*35ms)}
   .item:hover{background:var(--hover);transform:translateX(5px)}
+  .hero-chip:focus-visible,.item:focus-visible,.cchip:focus-visible,.rchip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   .retry-btn{display:inline-block;width:auto;padding:9px 20px;margin-top:10px}
 

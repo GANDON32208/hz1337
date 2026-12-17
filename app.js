@@ -1,11 +1,22 @@
 const API='https://api.deadlock-api.com';
-const CACHE_TTL=12*60*60*1000;
+/* ---------- конфиг ---------- */
+const CFG={
+  CACHE_TTL_H:12,          // срок кеша данных, часов
+  ORDER_MIN_MATCHES:20,    // мин. матчей для статистической раскачки
+  COUNTER_MIN_SAMPLE:300,  // мин. матчей на один матчап
+  COUNTER_MIN_LIST:10,     // сколько матчапов нужно для «полного» списка
+  WR_ANIM_MS:2600,         // анимация счётчика винрейта
+  RANK_ANIM_MS:2300,       // анимация счётчиков рангов
+  RANK_STAGGER_MS:140,     // каскад между рангами
+  BUILD_LIMIT:5,           // сколько EU-билдов показывать
+};
 const CACHE_V='cv5'; // единая версия формата кеша — бампать при изменении структуры
 
 async function loadHeroes(){
   const c=cacheGet('heroes');
   if(c)return c;
   const raw=await jget(API+'/v1/assets/heroes',null);
+  if(!Array.isArray(raw)||!raw.length||!raw[0].images)throw new Error('API героев вернул неожиданный формат');
   const mapped=raw.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
     .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
       img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
@@ -31,6 +42,7 @@ async function loadItems(){
     fetch(API+'/v1/assets/items?language=english').then(r=>r.json()),
     fetch(API+'/v1/assets/items?language=russian').then(r=>r.json())
   ]);
+  if(!Array.isArray(en)||!en.length||!Array.isArray(ru)||!ru.length)throw new Error('API предметов вернул неожиданный формат');
   const ruMap=new Map(ru.map(x=>[x.id,x]));
   const out={items:{},abilities:{}};
   ABILITY_BY_CLASS={};PROPS={};
@@ -65,7 +77,7 @@ const FALLBACK_PROPS={AbilityCooldown:'Перезарядка',AbilityDuration:'
 let ITEMS=null, ABILITIES=null, HEROES=null;
 let currentHero=null, currentBuild=null;
 
-function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k+'_'+CACHE_V));if(v&&Date.now()-v.t<CACHE_TTL)return v.d}catch(e){}return null}
+function cacheGet(k){try{const v=JSON.parse(localStorage.getItem('hz1337:'+k+'_'+CACHE_V));if(v&&Date.now()-v.t<CFG.CACHE_TTL_H*3600000)return v.d}catch(e){}return null}
 function cacheSet(k,d){try{localStorage.setItem('hz1337:'+k+'_'+CACHE_V,JSON.stringify({t:Date.now(),d}))}catch(e){}}
 // подчищаем любые ключи не текущей версии кеша (кроме темы)
 (function(){try{
@@ -299,7 +311,9 @@ function renderStrip(){
     const el=document.createElement('div');
     el.className='hero-chip';el.dataset.id=h.id;
     el.innerHTML=`<div class="chipimg"><img class="cbg" loading="lazy" draggable="false" src="${h.card||h.small}" alt=""><img class="cface" loading="lazy" draggable="false" src="${h.small}" alt=""></div><div class="n">${h.name}</div>`;
+    el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','Выбрать героя: '+h.name);
     el.addEventListener('click',()=>selectHero(h.id,{scroll:true}));
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectHero(h.id,{scroll:true})}});
     strip.appendChild(el);
   }
   makeDragScroller(strip);
@@ -416,6 +430,7 @@ async function loadBuilds(heroId){
   try{
     // топ-игроки Европы на этом герое
     const lb=await jget(`${API}/v1/leaderboard/Europe/${heroId}`,null);
+    if(!lb||!Array.isArray(lb.entries))throw new Error('лидерборд Европы недоступен');
     const ids=(lb.entries||[]).flatMap(e=>e.possible_account_ids||[]).slice(0,60);
     if(ids.length){
       // какие билды они чаще всего используют
@@ -427,7 +442,7 @@ async function loadBuilds(heroId){
         agg.set(x.hero_build_id,a);
       }
       const top=[...agg.entries()].map(([bid,a])=>({bid,m:a.m,wr:a.w/Math.max(1,a.m)}))
-        .sort((a,b)=>b.m-a.m).slice(0,5);
+        .sort((a,b)=>b.m-a.m).slice(0,CFG.BUILD_LIMIT);
       if(top.length){
         const loaded=await Promise.all(top.map(t=>
           fetch(`${API}/v1/builds/${heroId}/${t.bid}`)
@@ -539,6 +554,8 @@ function renderBuild(data){
         <div class="in"><div class="n">${escapeHtml(it.name)}</div>
         <div class="p">${it.cost?'$'+it.cost:''}</div></div>`;
       row._it=it;
+      row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Предмет: '+it.name);
+      row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click()}});
       row.addEventListener('mouseenter',()=>aimEnter(row));
       row.addEventListener('mouseleave',()=>aimLeave(row));
       row.addEventListener('click',()=>{clearTimeout(aim.timer);selectItem(row)});
@@ -688,7 +705,7 @@ const orderCache={};
 async function loadOrder(heroId){
   if(orderCache[heroId])return orderCache[heroId];
   for(const t of TIERS){
-    const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=20`+(t.b?'&min_average_badge='+t.b:''),null);
+    const r=await jget(`${API}/v1/analytics/ability-order-stats?hero_id=${heroId}&min_matches=${CFG.ORDER_MIN_MATCHES}`+(t.b?'&min_average_badge='+t.b:''),null);
     if(Array.isArray(r)&&r.length){
       r.sort((a,b)=>b.matches-a.matches);
       const top=r[0];
@@ -747,9 +764,9 @@ async function loadCounters(heroId){
     }
     const list=[...agg.entries()]
       .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
-      .filter(x=>x.m>=300&&HEROES.some(h=>h.id===x.id));
+      .filter(x=>x.m>=CFG.COUNTER_MIN_SAMPLE&&HEROES.some(h=>h.id===x.id));
     list.sort((a,b)=>a.wr-b.wr);
-    if(list.length>=10){
+    if(list.length>=CFG.COUNTER_MIN_LIST){
       counterCache[heroId]={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label};
       return counterCache[heroId];
     }
@@ -804,7 +821,7 @@ function renderHeroRanks(heroId){
       setTimeout(()=>{barEl.style.width=wr+'%'},120+idx*90);
       // счётчик как у основного винрейта — с каскадной задержкой по рангам
       const rvEl=el.querySelector('.rv');
-      const from=Math.max(0,wr-14), t0=performance.now()+idx*140, dur=2300;
+      const from=Math.max(0,wr-14), t0=performance.now()+idx*CFG.RANK_STAGGER_MS, dur=CFG.RANK_ANIM_MS;
       (function tick(now){
         const p=Math.min(1,Math.max(0,(now-t0)/dur)), e=1-Math.pow(1-p,3);
         rvEl.textContent=Math.round(from+(wr-from)*e);
@@ -823,7 +840,7 @@ function renderHeroRanks(heroId){
       // счётчик: цифры накручиваются до значения
       const label='Винрейт ';
       const suffix='% · '+fmtMatches(totalM)+' матчей';
-      const from=Math.max(0,ovr-16), t0=performance.now(), dur=2600;
+      const from=Math.max(0,ovr-16), t0=performance.now(), dur=CFG.WR_ANIM_MS;
       (function tick(now){
         const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
         hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
@@ -835,7 +852,7 @@ function renderHeroRanks(heroId){
       const pickRate=totalM/Math.max(1,allPicks/12)*100;
       hp.className='hwr mid';
       hp.style.display='inline-block';
-      const pfrom=Math.max(0,pickRate-2.5), pt0=performance.now(), pdur=2600;
+      const pfrom=Math.max(0,pickRate-2.5), pt0=performance.now(), pdur=CFG.WR_ANIM_MS;
       (function ptick(now){
         const p=Math.min(1,(now-pt0)/pdur), e=1-Math.pow(1-p,3);
         hp.textContent='Пикрейт '+(pfrom+(pickRate-pfrom)*e).toFixed(1)+'%';
@@ -889,6 +906,9 @@ function counterChip(x,cls){
   el.className='cchip '+cls;
   el.title='Открыть билд: '+h.name;
   el.innerHTML=`<img loading="lazy" src="${h.card||h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
+  el.tabIndex=0;el.setAttribute('role','button');
+  el.setAttribute('aria-label','Матчап: '+h.name+', '+Math.round(x.wr*100)+'%');
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
   el.onclick=()=>selectHero(x.id,{scroll:true});
   return el;
 }
