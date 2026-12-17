@@ -439,6 +439,11 @@ async function loadBuilds(heroId){
             .catch(()=>null)
         ));
         const valid=loaded.filter(Boolean);
+        // + самый залайканый билд сообщества (если не в списке)
+        const fav=await jget(`${API}/v1/builds?hero_id=${heroId}&sort_by=favorites&sort_direction=desc&only_latest=true&limit=1`,null);
+        if(fav[0]&&!valid.some(x=>x.hero_build.hero_build_id===fav[0].hero_build.hero_build_id)){
+          valid.push({hero_build:fav[0].hero_build,num_favorites:fav[0].num_favorites,community:true});
+        }
         if(valid.length)result=valid;
       }
     }
