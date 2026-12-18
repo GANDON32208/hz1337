@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <div class="page-bg" id="pageBg"><img id="pageBgImg" alt=""></div>
@@ -17,7 +17,15 @@
   <img id="mhImg" alt="">
   <span class="n" id="mhName"></span>
   <span class="hwr mid" id="mhWr" style="display:none"></span>
-  <button class="to-top" id="toTop" title="Наверх">↑ Наверх</button>
+  <span class="mhb" id="mhBuild"></span>
+  <nav class="mh-nav" id="mhNav" aria-label="Разделы страницы">
+    <button type="button" class="mh-link" data-sec="ranks">Винрейты</button>
+    <button type="button" class="mh-link" data-sec="order">Прокачка</button>
+    <button type="button" class="mh-link" data-sec="abilities">Способности</button>
+    <button type="button" class="mh-link" data-sec="counters">Контрпики</button>
+    <button type="button" class="mh-link" data-sec="build">Билд</button>
+  </nav>
+  <button class="to-top" id="toTop" title="Наверх" aria-label="Наверх">↑ <span class="lbl">Наверх</span></button>
 </div>
 <div class="wrap">
   <header>
@@ -28,20 +36,32 @@
         <div class="bsub">все герои · мета-билды · обновляется сам</div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
+    <div class="head-actions">
+      <button class="gh icon-btn" id="allHeroesBtn" type="button" title="Все герои (Ctrl+K)" aria-label="Все герои">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9.5" y="1.5" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="1.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/></svg>
+        <span class="lbl">Все герои</span>
+      </button>
+      <button class="gh icon-btn" id="compareBtn" type="button" title="Сравнить героев" aria-label="Сравнить героев">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h10M9.5 2.5L12 5 9.5 7.5M14 11H4M6.5 8.5L4 11l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="lbl">Сравнить</span>
+      </button>
       <button class="gh theme-btn" id="themeBtn" aria-label="Переключить тему">🌙</button>
-      <a class="gh" href="https://github.com/GANDON32208/hz1337" target="_blank" rel="noopener">GitHub</a>
+      <a class="gh repo-link" href="https://github.com/GANDON32208/hz1337" target="_blank" rel="noopener" aria-label="GitHub репозиторий">GitHub</a>
     </div>
   </header>
 
   <div class="filter-row">
-    <input class="hero-filter" id="heroFilter" type="search" placeholder="Поиск героя…" autocomplete="off" spellcheck="false">
+    <div class="search-box">
+      <input class="hero-filter" id="heroFilter" type="search" placeholder="Поиск героя…" autocomplete="off" spellcheck="false" aria-label="Поиск героя">
+      <kbd class="search-kbd" title="Нажмите /, чтобы перейти к поиску">/</kbd>
+    </div>
+    <div class="metaweek" id="metaWeek" hidden></div>
   </div>
 
   <div class="layout">
     <div class="strip-wrap">
       <button class="strip-arrow l" id="stripL" aria-label="назад">↑</button>
-      <div class="strip" id="strip"></div>
+      <div class="strip" id="strip" role="listbox" aria-label="Герои"></div>
       <div class="nores" id="noRes" style="display:none">Ничего не нашлось 🤷 попробуй другое имя</div>
       <button class="strip-arrow r" id="stripR" aria-label="вперёд">↓</button>
     </div>
@@ -51,26 +71,42 @@
         <img class="cardbg" id="heroCardBg" alt="">
         <img class="main" id="heroImg" alt="">
         <img class="figure" id="heroFigure" alt="">
+        <div class="hero-grain" aria-hidden="true"></div>
+        <button class="hero-share" id="heroShareBtn" type="button" title="Скопировать ссылку на героя" aria-label="Скопировать ссылку на героя">🔗</button>
         <div class="hero-overlay">
           <img class="nameimg" id="heroNameImg" alt="" style="display:none" onerror="this.style.display='none';document.getElementById('heroName').style.display='block'">
           <h1 id="heroName" style="display:none">Загрузка…</h1>
-          <p id="heroRole"></p>
-          <div class="hwr mid" id="heroWr" style="display:none"></div><div class="hwr mid" id="heroPick" style="display:none;margin-left:8px"></div>
+          <div class="hero-sub" id="heroSub"></div>
+          <div class="hwr-row"><div class="hwr mid" id="heroWr" style="display:none"></div><div class="hwr mid" id="heroPick" style="display:none"></div></div>
         </div>
       </div>
-      <div class="skills" id="rankCard" style="display:none">
-        <div class="sec-title">Винрейт по рангам <small id="rankMeta"></small></div>
-        <div class="crow" id="rankRow"></div>
+
+      <div class="skills" id="rankCard" data-sec="ranks" style="display:none">
+        <div class="sec-title">
+          <span class="sec-h">Винрейт по рангам <small id="rankMeta"></small></span>
+          <span class="sec-tools">
+            <details class="info" id="rankInfo">
+              <summary aria-label="Как считаются винрейты и пикрейты">i</summary>
+              <div class="info-pop"><b>Как считаем.</b> Винрейт и пикрейт — по матчам из deadlock-api: либо сумма по всем рангам, либо по выбранному рангу. Ранги идут от Initiate к Eternus. Нажми на ранг или выбери его в списке, чтобы отфильтровать статистику и контрпики.</div>
+            </details>
+            <select class="rank-select" id="rankFilter" aria-label="Фильтр по рангу"><option value="">Все ранги</option></select>
+          </span>
+        </div>
+        <div class="crow" id="rankRow"><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span></div>
+        <div class="rank-hint">Ранги: Initiate → Eternus · клик по рангу выбирает фильтр</div>
       </div>
-      <div class="skills">
+
+      <div class="skills" id="orderCard" data-sec="order">
         <div class="sec-title">Порядок прокачки скиллов <small id="orderMeta"></small></div>
-        <div class="skill-row" id="skillRow"><span style="color:var(--muted);font-size:13px">Загрузка…</span></div>
+        <div class="skill-row" id="skillRow"><span class="skel skel-skill"></span><span class="skel skel-skill"></span><span class="skel skel-skill"></span><span class="skel skel-skill"></span><span class="skel skel-skill"></span><span class="skel skel-skill"></span><span class="skel skel-skill"></span><span class="skel skel-skill"></span></div>
       </div>
-      <div class="skills" id="abilCard" style="display:none">
+
+      <div class="skills" id="abilCard" data-sec="abilities" style="display:none">
         <div class="sec-title">Способности <small>что делают и что дают улучшения</small></div>
         <div class="abil-grid" id="abilGrid"></div>
       </div>
-      <div class="skills counters" id="counterCard" style="display:none">
+
+      <div class="skills counters" id="counterCard" data-sec="counters" style="display:none">
         <div class="sec-title">Контрпики <small id="counterMeta"></small></div>
         <div class="crow" id="hardRow"></div>
         <div class="sec-title" style="margin-top:16px">Удобные матчи <small>против кого винрейт выше</small></div>
@@ -78,16 +114,18 @@
       </div>
     </div>
 
-    <div class="sidebar frame-corners">
+    <div class="sidebar frame-corners" id="sidebar" data-sec="build">
       <div class="build-head">
         <div>
           <div class="name" id="buildName">Билд</div>
           <div class="meta" id="buildMeta"></div>
         </div>
+        <button class="bpick-btn" id="bpickBtn" type="button" aria-expanded="false" aria-controls="bpicker" hidden>Все билды <span id="bpickCount"></span> ▾</button>
       </div>
       <div class="bswitch-wrap">
         <div class="bswitch" id="bswitch"></div>
       </div>
+      <div class="bpicker" id="bpicker" hidden></div>
       <div class="desc-box" id="descBox">
         <div class="dcontent" id="dContent">
           <div class="row1">
@@ -100,24 +138,85 @@
           <div class="txt" id="dTxt">Здесь появится описание предмета из игры.</div>
         </div>
       </div>
-      <button class="cta" id="copyBtn">Скопировать предметы билда</button>
-      <button class="cta ghost" id="copyIdBtn" title="ID билда из игрового редактора">Скопировать ID билда</button>
-      <button class="cta ghost" id="shareBtn">📸 Скачать карточку билда</button>
+      <div class="cta-wrap" id="ctaWrap">
+        <button class="cta" id="copyBtn">Скопировать предметы билда</button>
+        <button class="cta ghost" id="copyIdBtn" title="ID билда из игрового редактора">Скопировать ID билда</button>
+        <button class="cta ghost" id="shareBtn">📸 Скачать карточку билда</button>
+      </div>
+      <details class="howto" id="howto">
+        <summary>Как залить билд в игру</summary>
+        <ol>
+          <li>Нажми <b>«Скопировать ID билда»</b> — ID окажется в буфере обмена.</li>
+          <li>В Deadlock открой билды героя (вкладка «Билды» в меню героя или в песочнице).</li>
+          <li>Нажми «Импорт» / «Вставить» и введи ID — билд появится в списке и его можно будет выбрать.</li>
+        </ol>
+      </details>
       <div id="itemList"></div>
-      <div class="loading" id="listLoading">Загрузка данных игры…</div>
+      <div class="loading" id="listLoading"><div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div>
     </div>
   </div>
 
   <div class="tip" id="tip"></div>
 
+  <section class="faq" id="faq" aria-label="Частые вопросы">
+    <div class="sec-title">Частые вопросы</div>
+    <details><summary>Откуда винрейты, пикрейты и контрпики?</summary><p>Живые данные из <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>: агрегированная статистика матчей по рангам. Винрейт — доля побед героя, пикрейт — как часто его выбирают относительно среднего. Контрпики считаются по матчам выбранного ранга (по умолчанию — Eternus, а если данных мало, берутся близкие ранги).</p></details>
+    <details><summary>Почему у героя несколько билдов?</summary><p>Сайт показывает самые популярные билды у топ-игроков Европы, плюс самый залайканный билд сообщества. Переключайся между ними в списке билдов — винрейт, предметы и порядок прокачки обновятся. У закреплённого билда стоит бейдж «Лучший билд».</p></details>
+    <details><summary>Что значит «обновляется сам»?</summary><p>У сайта нет ручных таблиц: герои, предметы, билды и статистика подтягиваются с API при открытии страницы и кешируются в браузере на 12 часов. Обновил страницу — увидел актуальную мету.</p></details>
+    <details><summary>Как залить билд в игру?</summary><p>Скопируй ID билда в правой колонке, открой в Deadlock билды героя, нажми «Импорт» и вставь ID. Или скопируй список предметов кнопкой «Скопировать предметы билда» и собери билд вручную.</p></details>
+    <details><summary>Сайт связан с Valve?</summary><p>Нет, это фанатский проект. Deadlock и все связанные материалы — собственность Valve Corporation. Иконки и арты предоставлены Deadlock API.</p></details>
+  </section>
+
   <footer>
-    Данные подтягиваются живьём с <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>
-    (иконки Valve / Deadlock API). Предметы и раскачка скиллов — из билда; билды — самые используемые топ-игроками региона Европа; контрпики — по статистике последних матчей.
-    <br>Сайт: <a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> ·
-    <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a>
+    <div>Фанатский сайт по <a href="https://www.deadlock.com/" target="_blank" rel="noopener">Deadlock</a> · не аффилирован с Valve. Данные — <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>, иконки и арты — Valve / Deadlock API.</div>
+    <div>Билды — самые используемые топ-игроками Европы · порядок прокачки — из билда · контрпики — по статистике матчей.</div>
+    <div><a href="https://gandon32208.github.io/hz1337/" target="_blank">gandon32208.github.io/hz1337</a> · <a href="https://github.com/GANDON32208/hz1337" target="_blank">репозиторий</a> <span id="dataStamp"></span></div>
   </footer>
 </div>
 
-<script src="app.js?v=6" defer></script>
+<!-- Все герои: сетка с поиском, ролями и сортировкой -->
+<div class="modal" id="allHeroesModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ahTitle" id="ahCard">
+    <div class="modal-head">
+      <div class="modal-title" id="ahTitle">Все герои <small id="ahCount"></small></div>
+      <button class="modal-x" id="ahClose" type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="ah-tools">
+      <input id="ahSearch" type="search" placeholder="Поиск героя по имени…" autocomplete="off" spellcheck="false" aria-label="Поиск героя">
+      <div class="seg" id="ahSort" role="group" aria-label="Сортировка">
+        <button type="button" data-sort="name" class="on">А–Я</button>
+        <button type="button" data-sort="pop">Популярные</button>
+        <button type="button" data-sort="wr">Винрейт</button>
+      </div>
+    </div>
+    <div class="ah-roles" id="ahRoles" role="group" aria-label="Роль героя"></div>
+    <div class="ah-grid" id="ahGrid"></div>
+  </div>
+</div>
+
+<!-- Сравнение двух героев -->
+<div class="modal" id="compareModal" hidden>
+  <div class="modal-card cmp-card" role="dialog" aria-modal="true" aria-labelledby="cmpTitle" id="cmpCard">
+    <div class="modal-head">
+      <div class="modal-title" id="cmpTitle">Сравнение героев</div>
+      <button class="modal-x" id="cmpClose" type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="cmp-pick">
+      <label>Герой A<select id="cmpA" aria-label="Первый герой"></select></label>
+      <button class="cmp-swap" id="cmpSwap" type="button" title="Поменять местами" aria-label="Поменять героев местами">⇄</button>
+      <label>Герой B<select id="cmpB" aria-label="Второй герой"></select></label>
+    </div>
+    <div class="cmp-body" id="cmpBody"></div>
+  </div>
+</div>
+
+<div class="mbar" id="mbar" hidden>
+  <button type="button" class="mbar-b" id="mbarItems">Скопировать предметы</button>
+  <button type="button" class="mbar-b primary" id="mbarId">Скопировать ID</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=7" defer></script>
 </body>
 </html>

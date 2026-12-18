@@ -10,7 +10,32 @@ const CFG={
   RANK_STAGGER_MS:140,     // каскад между рангами
   BUILD_LIMIT:5,           // сколько EU-билдов показывать
 };
-const CACHE_V='cv5'; // единая версия формата кеша — бампать при изменении структуры
+const CACHE_V='cv7'; // единая версия формата кеша — бампать при изменении структуры
+/* переводы ролей/слоганов для новых героев, у которых в API ещё нет русской локализации */
+const ROLE_RU_MANUAL={
+  63:'Парит с зонтиком и вытягивает жизнь из врагов',
+  64:'Выслеживает добычу и казнит отставших',
+  65:'Метко стреляет из арбалета и добивает добычу',
+  66:'Прёт напролом и сокрушает врагов кулаками',
+  67:'Поддерживает союзников и наказывает врагов книгой',
+  69:'Открывает порталы и утаскивает врагов в отель',
+  72:'Таранит врагов с разбега и наводит ужас',
+  76:'Призывает духов и добивает врагов выстрелом в упор',
+  77:'Фехтует на шпагах и молниеносно наказывает',
+  78:'Взрывает всё вокруг и не боится помирать',
+  79:'Усыпляет врагов и угощает союзников чаем',
+  80:'В ярости терзает врагов когтями и клыками',
+  81:'Гарцует на единороге и ослепляет врагов',
+  84:'Командует крысиной стаей и палит из пушки',
+  85:'Разыгрывает партию как по нотам и ставит мат',
+  86:'Порхает по полю боя и заливает врагов красками',
+  87:'Лечит союзников и карает врагов шприцами',
+  88:'Колдует из избушки на курьих ножках',
+};
+const HERO_TYPE_RU={marksman:'Стрелок',mystic:'Маг',brawler:'Боец',assassin:'Убийца',healer:'Поддержка'};
+const HERO_TYPES=['marksman','mystic','brawler','assassin','healer'];
+/* якоря разделов для липкой навигации и ссылок */
+const SEC={ranks:'rankCard',order:'orderCard',abilities:'abilCard',counters:'counterCard',build:'sidebar'};
 /* возвращаем оригинальные названия переименованным билдам */
 const BUILD_NAME_OVERRIDES={
 };
@@ -38,15 +63,27 @@ const BUILD_ORDER_OVERRIDES={
 async function loadHeroes(){
   const c=cacheGet('heroes');
   if(c)return c;
-  const raw=await jget(API+'/v1/assets/heroes',null);
-  if(!Array.isArray(raw)||!raw.length||!raw[0].images)throw new Error('API героев вернул неожиданный формат');
-  const mapped=raw.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
-    .map(h=>({id:h.id,name:h.name,role:h.description&&h.description.role||'',
-      img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
-      bg:h.images&&(h.images.background_image_webp||h.images.background_image),
-      small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
-      nameImg:h.images&&(h.images.name_image_webp||h.images.name_image),
-      sigs:h.items?[h.items.signature1,h.items.signature2,h.items.signature3,h.items.signature4].filter(Boolean):[]}))
+  const [en,ru]=await Promise.all([
+    fetch(API+'/v1/assets/heroes?language=english').then(r=>r.json()),
+    fetch(API+'/v1/assets/heroes?language=russian').then(r=>r.json()).catch(()=>[])
+  ]);
+  if(!Array.isArray(en)||!en.length||!en[0].images)throw new Error('API героев вернул неожиданный формат');
+  const ruMap=new Map((Array.isArray(ru)?ru:[]).map(h=>[h.id,h]));
+  const mapped=en.filter(h=>h.player_selectable&&h.development_state==='release'&&!h.disabled)
+    .map(h=>{
+      const r=ruMap.get(h.id);
+      const type=h.hero_type||'';
+      const roleRu=(r&&r.description&&r.description.role)||ROLE_RU_MANUAL[h.id]||h.description&&h.description.role||'';
+      return {id:h.id,name:h.name,ru:(r&&r.name)||'',type,typeRu:HERO_TYPE_RU[type]||'',cx:+h.complexity||0,
+        role:roleRu,
+        accent:(h.colors&&h.colors.style_hex)||'',
+        tags:Array.isArray(h.tags)?h.tags:[],
+        img:h.images&&(h.images.icon_hero_card_webp||h.images.icon_hero_card),
+        bg:h.images&&(h.images.background_image_webp||h.images.background_image),
+        small:h.images&&(h.images.icon_image_small_webp||h.images.icon_image_small),
+        nameImg:h.images&&(h.images.name_image_webp||h.images.name_image),
+        sigs:h.items?[h.items.signature1,h.items.signature2,h.items.signature3,h.items.signature4].filter(Boolean):[]};
+    })
     .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   cacheSet('heroes',mapped);
   return mapped;
@@ -174,13 +211,36 @@ function tagFor(it){
   return {slot:slot&&SLOT_RU[slot]?SLOT_RU[slot]:null, tier, cost};
 }
 
+/* ---------- hash-адресация: #hero=13&b=981475&s=order ---------- */
+function hashParams(){
+  const h=location.hash||'';
+  const m=h.match(/hero=(\d+)/);
+  const b=h.match(/[?&]b=(\d+)/);
+  const s=h.match(/[?&]s=([a-z]+)/);
+  return {hero:m?+m[1]:null,build:b?+b[1]:null,sec:s?s[1]:null};
+}
+function hashHero(){return hashParams().hero}
+let currentSec=null;
+function writeHash(heroId,buildId,sec,mode){
+  const parts=['#hero='+heroId];
+  if(buildId)parts.push('b='+buildId);
+  if(sec)parts.push('s='+sec);
+  const url=location.pathname+location.search+parts.join('&');
+  try{
+    if(mode==='push')history.pushState(null,'',url);
+    else if(mode==='replace')history.replaceState(null,'',url);
+  }catch(e){}
+}
+
 /* ---------- загрузка справочников ---------- */
 async function init(){
+  const hp=hashParams();
+  currentSec=SEC[hp.sec]?hp.sec:null;
   HEROES=await loadHeroes();
   const slim=await loadItems();
   ITEMS=slim.items; ABILITIES=slim.abilities;
   renderStrip();
-  const byHash=hashHero();
+  const byHash=hp.hero;
   let last=0;try{last=+localStorage.getItem('hz1337:last_hero')||0}catch(e){}
   const first=HEROES.find(h=>h.id===byHash)||HEROES.find(h=>h.id===last)||HEROES[0];
   // мгновенно центрируем выбранного героя без анимации
@@ -190,7 +250,13 @@ async function init(){
     if(axisV(strip0))strip0.scrollTop=centerScrollFor(strip0,chip0);
     else strip0.scrollLeft=centerScrollFor(strip0,chip0);
   }
-  selectHero(first.id,{});
+  initUI();
+  // статистика для «меты недели», сортировок и сравнения — грузится в фоне
+  loadRankRows().then(()=>{renderMetaWeek();refreshOpenOverlays()}).catch(()=>{});
+  await selectHero(first.id,{init:true});
+  const st=document.getElementById('dataStamp');
+  if(st)st.textContent='· данные загружены в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  if(currentSec)setTimeout(()=>scrollToSec(currentSec,false),60);
 }
 
 /* ---------- Apple-style слайдер ---------- */
@@ -339,10 +405,25 @@ function renderStrip(){
   for(const h of HEROES){
     const el=document.createElement('div');
     el.className='hero-chip';el.dataset.id=h.id;
-    el.innerHTML=`<div class="chipimg"><img class="cbg" loading="lazy" draggable="false" src="${h.card||h.small}" alt=""><img class="cface" loading="lazy" draggable="false" src="${h.small}" alt=""></div><div class="n">${h.name}</div>`;
-    el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','Выбрать героя: '+h.name);
+    if(h.accent)el.style.setProperty('--chip-accent',h.accent);
+    el.innerHTML=`<div class="chipimg"><img class="cbg" loading="lazy" draggable="false" src="${h.small||''}" alt=""><img class="cface" loading="lazy" draggable="false" src="${h.small||''}" alt=""></div><div class="n">${escapeHtml(h.name)}</div>`;
+    el.tabIndex=-1;el.setAttribute('role','option');el.setAttribute('aria-selected','false');el.setAttribute('aria-label','Выбрать героя: '+h.name+(h.ru?' ('+h.ru+')':''));
     el.addEventListener('click',()=>selectHero(h.id,{scroll:true}));
-    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectHero(h.id,{scroll:true})}});
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();selectHero(h.id,{scroll:true,focus:true});return}
+      const vert=axisV(strip);
+      const prevKey=vert?'ArrowUp':'ArrowLeft',nextKey=vert?'ArrowDown':'ArrowRight';
+      if(e.key===prevKey||e.key===nextKey||e.key==='Home'||e.key==='End'){
+        e.preventDefault();
+        const chips=[...strip.querySelectorAll('.hero-chip')].filter(c=>c.style.display!=='none');
+        let i=chips.indexOf(el);
+        if(e.key==='Home')i=0;
+        else if(e.key==='End')i=chips.length-1;
+        else i=Math.min(chips.length-1,Math.max(0,i+(e.key===nextKey?1:-1)));
+        const t=chips[i];
+        if(t)selectHero(+t.dataset.id,{scroll:true,focus:true});
+      }
+    });
     strip.appendChild(el);
   }
   makeDragScroller(strip);
@@ -354,7 +435,7 @@ function renderStrip(){
     document.getElementById('stripL').textContent=vert?'↑':'←';
     document.getElementById('stripR').textContent=vert?'↓':'→';
   }
-  // прятать стрелки на краях ленты: в начале нет ↑, в конце нет ↓
+  // прятать стрелки и затухания на краях ленты
   function updateArrows(){
     const v=axisV(strip);
     const max=v?strip.scrollHeight-strip.clientHeight:strip.scrollWidth-strip.clientWidth;
@@ -362,41 +443,61 @@ function renderStrip(){
     const l=document.getElementById('stripL'),r=document.getElementById('stripR');
     if(l){l.style.opacity=pos<=2?'0':'1';l.style.pointerEvents=pos<=2?'none':'auto'}
     if(r){r.style.opacity=pos>=max-2?'0':'1';r.style.pointerEvents=pos>=max-2?'none':'auto'}
+    const wrap=strip.closest('.strip-wrap');
+    if(wrap){
+      wrap.classList.toggle('sf-top',pos>2);
+      wrap.classList.toggle('sf-bot',pos<max-2);
+    }
   }
+  window.__stripFades=()=>{syncArrowDirs();updateArrows()};
   syncArrowDirs();
   updateArrows();
   strip.addEventListener('scroll',()=>{requestAnimationFrame(updateArrows)},{passive:true});
   window.addEventListener('resize',()=>{clearTimeout(window.__arT);window.__arT=setTimeout(()=>{syncArrowDirs();updateArrows()},150)});
   sweepLoaded();
 }
-function hashHero(){const m=location.hash.match(/hero=(\d+)/);return m?+m[1]:null}
 
-/* ---------- поиск по героям ---------- */
+/* ---------- поиск по героям (английское и русское имя) ---------- */
+function heroMatch(h,q){
+  if(!q)return true;
+  const s=(h.name+' '+h.ru+' '+h.typeRu+' '+h.role+' '+(h.tags||[]).join(' ')).toLowerCase();
+  return q.split(/\s+/).every(w=>s.includes(w));
+}
 function filterHeroes(q){
   q=q.trim().toLowerCase();
   let first=null,vis=0;
   document.querySelectorAll('.hero-chip').forEach(c=>{
     const h=HEROES.find(x=>x.id==c.dataset.id);
-    const show=!q||h.name.toLowerCase().includes(q);
+    const show=heroMatch(h,q);
     c.style.display=show?'':'none';
     if(show){if(!first)first=h;vis++}
   });
   const no=document.getElementById('noRes');
   if(no)no.style.display=vis?'none':'flex';
+  const fades=window.__stripFades;
+  if(fades)fades();
   return first;
 }
 
 /* ---------- выбор героя ---------- */
 async function selectHero(id,opts){
+  opts=opts||{};
   if(currentHero===id)return;
   currentHero=id;
   try{localStorage.setItem('hz1337:last_hero',String(id))}catch(e){}
-  history.replaceState(null,'','#hero='+id);
-  document.querySelectorAll('.hero-chip').forEach(c=>c.classList.toggle('active',+c.dataset.id===id));
+  if(!opts.init&&!opts.fromHash)writeHash(id,opts.build||null,currentSec,'push');
+  else if(opts.init)writeHash(id,opts.build||null,currentSec,'replace');
+  // выбран герой не из отфильтрованной ленты — сбрасываем поиск, чтобы его чип был виден
+  if(heroFilterEl.value){heroFilterEl.value='';filterHeroes('')}
+  const chips=[...document.querySelectorAll('.hero-chip')];
+  chips.forEach(c=>{const on=+c.dataset.id===id;c.classList.toggle('active',on);c.setAttribute('aria-selected',on?'true':'false');c.tabIndex=on?0:-1});
   const chip=document.querySelector(`.hero-chip[data-id="${id}"]`);
-  if(chip&&opts&&opts.scroll)centerChipSmooth(chip);
+  if(chip&&opts.scroll)centerChipSmooth(chip);
+  if(chip&&opts.focus)chip.focus({preventScroll:true});
 
   const h=HEROES.find(x=>x.id===id);
+  // акцентный цвет героя (из API) — подсветка карточки, активного чипа, баров
+  document.documentElement.style.setProperty('--hero-accent',h.accent||'#e8400d');
   document.getElementById('heroCardBg').src=h.img||'';
   // стилизованное название из игры (SVG); при отсутствии — текст
   const nImg=document.getElementById('heroNameImg');
@@ -413,25 +514,42 @@ async function selectHero(id,opts){
   // слайд-анимация слоёв карточки при смене героя
   const hc=document.getElementById('heroCard');
   hc.classList.remove('slide-in');void hc.offsetWidth;hc.classList.add('slide-in');
+  // подпись под именем: русское имя · слоган · роль и сложность
+  const dots=h.cx?'●'.repeat(Math.min(4,h.cx))+'○'.repeat(Math.max(0,4-h.cx)):'';
+  const cxTxt=[h.typeRu,dots].filter(Boolean).join(' · ');
+  const subParts=[];
+  if(h.ru)subParts.push('<b>'+escapeHtml(h.ru)+'</b>');
+  if(h.role)subParts.push(escapeHtml(h.role));
+  if(cxTxt)subParts.push('<span class="cx" title="'+escapeHtml((h.typeRu||'')+(dots?' · сложность '+h.cx+' из 4':''))+'">'+escapeHtml(cxTxt)+'</span>');
+  document.getElementById('heroSub').innerHTML=subParts.join('<span class="hsep">·</span>');
   // мини-шапка
   document.getElementById('mhImg').src=h.small||'';
   document.getElementById('mhName').textContent=h.name;
   document.getElementById('mhWr').style.display='none';
-  document.getElementById('heroRole').textContent=h.role;
+  document.getElementById('mhBuild').textContent='';
 
   const skillRow=document.getElementById('skillRow');
   skillRow.innerHTML='<span class="skel skel-skill"></span>'.repeat(8);
+  document.getElementById('orderMeta').textContent='';
   const listLoading=document.getElementById('listLoading');
   const itemList=document.getElementById('itemList');
   itemList.innerHTML='<div class="skel skel-row"></div>'.repeat(6);
   listLoading.style.display='none';
   const rankRow0=document.getElementById('rankRow');
-  if(rankRow0&&!rankRow0.children.length)rankRow0.innerHTML='<span class="skel skel-chip"></span>'.repeat(6);
+  if(rankRow0)rankRow0.innerHTML='<span class="skel skel-chip"></span>'.repeat(6);
+  document.getElementById('rankMeta').textContent='';
   document.getElementById('buildName').textContent='Билд';
   document.getElementById('buildMeta').textContent='';
   document.getElementById('bswitch').innerHTML='';
   bScroller.reset();
-  document.getElementById('copyIdBtn').textContent='Скопировать ID билда';
+  document.getElementById('bpicker').innerHTML='';
+  document.getElementById('bpicker').hidden=true;
+  document.getElementById('bpickBtn').hidden=true;
+  document.getElementById('bpickBtn').setAttribute('aria-expanded','false');
+  document.getElementById('mbar').hidden=true;
+  const cid=document.getElementById('copyIdBtn');
+  delete cid.dataset.orig;
+  cid.textContent='Скопировать ID билда';
   clearTimeout(swapTimer);swapTimer=null;pending=null;
   clearTimeout(aim.timer);aim.hover=null;selRow=null;
   document.getElementById('dContent').classList.remove('swap');
@@ -440,27 +558,35 @@ async function selectHero(id,opts){
   document.getElementById('dSub').innerHTML='';
   document.getElementById('dTxt').textContent='Здесь появится описание предмета из игры.';
   txtFades();
-  document.getElementById('counterCard').style.display='none';
   document.getElementById('abilCard').style.display='none';
   document.getElementById('rankCard').style.display='none';
   document.getElementById('heroWr').style.display='none';
+  document.getElementById('heroPick').style.display='none';
   hideTip();
 
-  const [builds,order,counters]=await Promise.allSettled([loadBuilds(id),loadOrder(id),loadCounters(id)]);
+  // контрпики — отдельно, они зависят от выбранного ранга
+  refreshCounters(id);
+  const [builds,order]=await Promise.allSettled([loadBuilds(id),loadOrder(id)]);
+  if(currentHero!==id)return; // пока грузили, пользователь уже выбрал другого героя
   if(order.status==='fulfilled')renderOrderStats(order.value);
-  else{skillRow.innerHTML='<span style="color:var(--muted);font-size:13px">Нет данных о порядке прокачки</span>'}
-  if(counters.status==='fulfilled')renderCounters(counters.value);
+  else{
+    skillRow.innerHTML='<span class="err">Не удалось загрузить порядок прокачки.</span> <button class="cta ghost retry-btn" id="retryOrder" type="button">Повторить</button>';
+    document.getElementById('retryOrder').onclick=()=>{delete orderCache[id];currentHero=null;selectHero(id,{scroll:false});};
+  }
   renderAbilities(id);
   renderHeroRanks(id);
   if(builds.status==='fulfilled'&&builds.value.length){
     heroBuilds=builds.value;
     renderBuildSwitcher();
-    renderBuild(heroBuilds[0]);
+    const want=opts.build||(opts.init?hashParams().build:null);
+    const sel=want?heroBuilds.find(x=>x.hero_build.hero_build_id===want):null;
+    renderBuild(sel||heroBuilds[0]);
   }
   else{
+    heroBuilds=[];
     listLoading.style.display='block';
-    listLoading.innerHTML='<span class="err">Не удалось загрузить билд.</span><br><button class="cta ghost retry-btn" id="retryBuild">Повторить</button>';
-    document.getElementById('retryBuild').onclick=()=>{currentHero=null;selectHero(id,{scroll:false})};
+    listLoading.innerHTML='<span class="err">Не удалось загрузить билд.</span><br><button class="cta ghost retry-btn" id="retryBuild" type="button">Повторить</button>';
+    document.getElementById('retryBuild').onclick=()=>{delete euBuildCache[id];currentHero=null;selectHero(id,{scroll:false});};
   }
 }
 
@@ -519,29 +645,70 @@ async function loadBuilds(heroId){
   // подмена: настоящий контент вместо переименованных/удалённых билдов
   const ov=BUILD_ID_OVERRIDES[heroId];
   if(ov){
-    result=result.filter(x=>x.hero_build.hero_build_id!==ov.remove);
-    if(!result.some(x=>x.hero_build.hero_build_id===ov.add.id)){
+    const wantName=(ov.add.name||'').trim().toLowerCase();
+    // убираем и удалённый билд, и его дубликат с тем же названием
+    result=result.filter(x=>x.hero_build.hero_build_id!==ov.remove&&(x.hero_build.name||'').trim().toLowerCase()!==wantName);
+    let pinned=result.find(x=>x.hero_build.hero_build_id===ov.add.id);
+    if(!pinned){
       const d=await jget(`${API}/v1/builds/${heroId}/${ov.add.id}`,null);
-      if(d&&d.hero_build){d.hero_build.name=ov.add.name;result.push({hero_build:d.hero_build,num_favorites:d.num_favorites,community:true})}
+      if(d&&d.hero_build){d.hero_build.name=ov.add.name;pinned={hero_build:d.hero_build,num_favorites:d.num_favorites,community:true}}
+    }
+    // закреплённый билд — первым в списке и с бейджем «Лучший билд»
+    if(pinned){
+      pinned.featured=true;
+      result=[pinned,...result.filter(x=>x!==pinned)];
     }
   }
-  euBuildCache[heroId]=result;
   // дубли имён не показываем
   const seen=new Set();
   result=result.filter(x=>{const n=(x.hero_build.name||'').toLowerCase().trim();if(seen.has(n))return false;seen.add(n);return true});
+  euBuildCache[heroId]=result;
   return result;
+}
+/* бейджи и краткая строка метрик для списка билдов */
+function buildBadges(b){
+  let s='';
+  if(b.featured)s+='<span class="badge-best">★ Лучший билд</span>';
+  else if(b.eu)s+='<span class="badge-eu">Топ EU</span>';
+  else if(b.community)s+='<span class="badge-comm">Сообщество</span>';
+  return s;
+}
+function buildMetaLine(b){
+  const parts=[];
+  if(b.eu)parts.push(`${b.eu.m} матчей · винрейт ${b.eu.wr}%`);
+  if(b.num_favorites)parts.push('❤ '+b.num_favorites);
+  const ts=b.hero_build.last_updated_timestamp;
+  if(ts)parts.push('обновлён '+new Date(ts*1000).toLocaleDateString('ru-RU'));
+  return parts.join(' · ');
+}
+function closeBpicker(){
+  const pk=document.getElementById('bpicker'),pb=document.getElementById('bpickBtn');
+  if(pk)pk.hidden=true;if(pb)pb.setAttribute('aria-expanded','false');
 }
 function renderBuildSwitcher(){
   const sw=document.getElementById('bswitch');
   sw.innerHTML='<span class="bthumb" id="bthumb"></span>';
-  heroBuilds.forEach(b=>{
+  const pk=document.getElementById('bpicker');
+  pk.innerHTML='';
+  heroBuilds.forEach((b,i)=>{
     const btn=document.createElement('button');
     btn.type='button';
     btn.textContent=b.hero_build.name.trim();
     btn.title=b.hero_build.name;
     btn.addEventListener('click',()=>{if(currentBuild!==b)renderBuild(b)});
     sw.appendChild(btn);
+    // строка в полном списке: название, бейдж, метрики
+    const row=document.createElement('button');
+    row.type='button';row.className='bpick-row';row.dataset.idx=i;
+    row.innerHTML=`<span class="bpick-name"><span>${escapeHtml(b.hero_build.name.trim())}</span>${buildBadges(b)}</span><span class="bpick-meta">${escapeHtml(buildMetaLine(b))}</span>`;
+    row.addEventListener('click',()=>{renderBuild(b);closeBpicker()});
+    pk.appendChild(row);
   });
+  const cnt=document.getElementById('bpickCount');
+  if(cnt)cnt.textContent=heroBuilds.length;
+  const pb=document.getElementById('bpickBtn');
+  if(pb)pb.hidden=heroBuilds.length<2; // один билд — список не нужен
+  pk.hidden=true;if(pb)pb.setAttribute('aria-expanded','false');
   bScroller.reset();
 }
 /* «таблетка» активного билда переезжает к нужной кнопке */
@@ -563,6 +730,7 @@ function markBuild(data){
   const act=activeBuildBtn();
   moveThumb(act);
   if(act)bScroller.scrollToEl(act);
+  document.querySelectorAll('#bpicker .bpick-row').forEach((r,i)=>r.classList.toggle('on',heroBuilds[i]===data));
 }
 function renderBuild(data){
   let costSum=0;
@@ -570,17 +738,21 @@ function renderBuild(data){
   currentBuild=data;
   markBuild(data);
   const b=data.hero_build;
-  document.getElementById('buildName').textContent=b.name.length>60?b.name.slice(0,60)+'…':b.name;
+  document.getElementById('buildName').textContent=b.name;
+  document.getElementById('mhBuild').textContent=b.name;
   const up=new Date((b.last_updated_timestamp||0)*1000);
   const fav=data.num_favorites?(' · ❤ '+data.num_favorites):'';
   const eu=data.eu?` · Европа: ${data.eu.m} матчей у топ-игроков, винрейт ${data.eu.wr}%`:'';
-  document.getElementById('copyIdBtn').textContent='Скопировать ID билда: '+b.hero_build_id;
-  document.getElementById('copyIdBtn').onclick=()=>{
-    navigator.clipboard.writeText(String(b.hero_build_id)).then(()=>{
-      const btn=document.getElementById('copyIdBtn');const t=btn.textContent;
-      btn.textContent='ID скопирован ✓';setTimeout(()=>btn.textContent=t,1200);
-    });
+  const cid=document.getElementById('copyIdBtn');
+  delete cid.dataset.orig;
+  cid.textContent='Скопировать ID билда: '+b.hero_build_id;
+  cid.onclick=async()=>{
+    const ok=await copyText(String(b.hero_build_id));
+    if(ok){flashBtn(cid,'ID скопирован ✓',1400);toast('ID билда '+b.hero_build_id+' скопирован')}
+    else toast('Не удалось скопировать. ID билда: '+b.hero_build_id);
   };
+  // выбранный билд сохраняется в ссылке (#hero=13&b=...)
+  if(currentHero===b.hero_id)writeHash(currentHero,b.hero_build_id,currentSec,'replace');
   document.getElementById('listLoading').style.display='none';
 
   // раскачка скиллов из этого билда (перекрывает статистическую)
@@ -627,20 +799,25 @@ function renderBuild(data){
     }
     list.appendChild(g);
   }
-  document.getElementById('copyBtn').onclick=()=>{
-    navigator.clipboard.writeText(names.join('\n')).then(()=>{
-      const btn=document.getElementById('copyBtn');const t=btn.textContent;
-      btn.textContent='Скопировано ✓';setTimeout(()=>btn.textContent=t,1200);
-    });
+  const copyBtn=document.getElementById('copyBtn');
+  delete copyBtn.dataset.orig;
+  copyBtn.textContent='Скопировать предметы билда';
+  copyBtn.onclick=async()=>{
+    const ok=await copyText(names.join('\n'));
+    if(ok){flashBtn(copyBtn,'Скопировано ✓',1400);toast('Предметы билда скопированы · '+names.length+' шт.')}
+    else toast('Не удалось скопировать список предметов');
   };
   // сразу показать первый предмет
   const first=list.querySelector('.item');
   if(first)selectItem(first);
   // мета после подсчёта суммы предметов
   const sum=costSum?(' · сумма билда $'+costSum.toLocaleString('ru-RU')):'';
+  const best=data.featured?'<span class="badge-best">★ Лучший билд</span> · ':'';
   document.getElementById('buildMeta').innerHTML=
-    'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+sum+eu+
+    best+'из игры · обновлён '+up.toLocaleDateString('ru-RU')+fav+sum+eu+
     ' · <a href="'+API+'/v1/builds/'+b.hero_id+'/'+b.hero_build_id+'" target="_blank" rel="noopener" style="color:inherit">JSON</a>';
+  reveal(document.getElementById('sidebar'));
+  document.getElementById('mbar').hidden=false;
   sweepLoaded();
 }
 
@@ -802,7 +979,7 @@ function renderOrder(ids,meta){
     row.appendChild(el);
   });
   sweepLoaded();
-  popIn(row.parentElement,0);
+  reveal(document.getElementById('orderCard'));
 }
 function renderOrderStats(top){
   const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
@@ -818,32 +995,95 @@ const TIERS=[
   {b:null,label:'матчи всех рангов'}
 ];
 const counterCache={};
-async function loadCounters(heroId){
-  if(counterCache[heroId])return counterCache[heroId];
+/* выбранный ранг (tier из API) или null = все ранги */
+let selectedRankTier=null;
+function rankNameByTier(tier){
+  const ranks=rankRowsCache.ranks;
+  const r=ranks&&ranks.find(x=>x.tier===tier);
+  if(r)return r.name;
+  const t=TIERS.find(x=>x.b===(tier===11?100:tier*9));
+  return t?t.label.replace(/^матчи ранга /,''):'';
+}
+function rankMinBadge(tier){return tier===11?ETERNUS_BADGE:tier*9} // Eternus: badge 100+, остальные — нижняя граница тира
+async function fetchCounterList(heroId,minBadge){
+  const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}`+(minBadge?'&min_average_badge='+minBadge:''),null);
+  if(!Array.isArray(r)||!r.length)throw new Error('no counter data');
+  const agg=new Map();
+  for(const x of r){
+    if(x.hero_id!==heroId)continue; // API возвращает все пары — берём матчи этого героя
+    const a=agg.get(x.enemy_hero_id)||{wins:0,m:0};
+    a.wins+=x.wins;a.m+=x.matches_played;
+    agg.set(x.enemy_hero_id,a);
+  }
+  const list=[...agg.entries()]
+    .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
+    .filter(x=>x.m>=CFG.COUNTER_MIN_SAMPLE&&HEROES.some(h=>h.id===x.id));
+  list.sort((a,b)=>a.wr-b.wr);
+  return list;
+}
+async function loadCountersFallback(heroId){
   let best=null;
   for(const t of TIERS){
-    const r=await jget(`${API}/v1/analytics/hero-counter-stats?hero_id=${heroId}`+(t.b?'&min_average_badge='+t.b:''),null);
-    if(!Array.isArray(r)||!r.length)continue;
-    const agg=new Map();
-    for(const x of r){
-      if(x.hero_id!==heroId)continue; // API возвращает все пары — берём матчи этого героя
-      const a=agg.get(x.enemy_hero_id)||{wins:0,m:0};
-      a.wins+=x.wins;a.m+=x.matches_played;
-      agg.set(x.enemy_hero_id,a);
-    }
-    const list=[...agg.entries()]
-      .map(([id,a])=>({id,wr:a.wins/Math.max(1,a.m),m:a.m}))
-      .filter(x=>x.m>=CFG.COUNTER_MIN_SAMPLE&&HEROES.some(h=>h.id===x.id));
-    list.sort((a,b)=>a.wr-b.wr);
-    if(list.length>=CFG.COUNTER_MIN_LIST){
-      counterCache[heroId]={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label};
-      return counterCache[heroId];
-    }
-    if(!best&&list.length){best={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label+' (мало данных)'}}
+    let list;
+    try{list=await fetchCounterList(heroId,t.b)}catch(e){continue}
+    if(list.length>=CFG.COUNTER_MIN_LIST)return {hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label};
+    if(!best&&list.length)best={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:t.label+' (мало данных)'};
   }
-  if(best){counterCache[heroId]=best;return best}
+  return best;
+}
+async function loadCounters(heroId,tier){
+  tier=tier==null?null:tier;
+  const key=heroId+'_'+(tier==null?'all':tier);
+  if(counterCache[key])return counterCache[key];
+  // выбран конкретный ранг: сначала пробуем именно его (и выше)
+  if(tier!=null){
+    const rn=rankNameByTier(tier)||'ранг';
+    const badge=rankMinBadge(tier);
+    try{
+      const list=await fetchCounterList(heroId,badge);
+      if(list.length>=CFG.COUNTER_MIN_LIST){
+        counterCache[key]={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:'матчи ранга '+rn+' и выше'};
+        return counterCache[key];
+      }
+      if(list.length){
+        const merged={hard:list.slice(0,5),easy:list.slice(-5).reverse(),label:'матчи ранга '+rn+' и выше (мало данных)'};
+        counterCache[key]=merged;return merged;
+      }
+    }catch(e){}
+  }
+  const fb=await loadCountersFallback(heroId);
+  if(fb){counterCache[key]=fb;return fb}
   throw new Error('no data');
 }
+let countersSeq=0;
+function counterSkeletons(){
+  return '<span class="skel cchip skel-c"></span>'.repeat(5);
+}
+async function refreshCounters(heroId){
+  const seq=++countersSeq;
+  const card=document.getElementById('counterCard');
+  card.style.display='block';
+  document.getElementById('counterMeta').textContent='загрузка…';
+  document.getElementById('hardRow').innerHTML=counterSkeletons();
+  document.getElementById('easyRow').innerHTML=counterSkeletons();
+  const tier=selectedRankTier;
+  try{
+    const data=await loadCounters(heroId,tier);
+    if(seq!==countersSeq||currentHero!==heroId||selectedRankTier!==tier)return;
+    renderCounters(data);
+  }catch(e){
+    if(seq!==countersSeq||currentHero!==heroId)return;
+    const key=heroId+'_'+(tier==null?'all':tier);
+    delete counterCache[key];
+    card.style.display='block';
+    document.getElementById('counterMeta').textContent='';
+    document.getElementById('hardRow').innerHTML='<span class="err">Не удалось загрузить контрпики.</span> <button class="cta ghost retry-btn" id="retryCounters" type="button">Повторить</button>';
+    document.getElementById('easyRow').innerHTML='';
+    const rb=document.getElementById('retryCounters');
+    if(rb)rb.onclick=()=>refreshCounters(heroId);
+  }
+}
+
 /* ---------- винрейт героя по рангам ---------- */
 const rankRowsCache={};
 const REDUCED_MOTION=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -852,94 +1092,224 @@ function fmtMatches(m){
   if(m>=1000)return (m/1000).toFixed(1)+'k';
   return String(m);
 }
+function computeRankStats(data){
+  const byHero=new Map();let allPicks=0;
+  for(const {rows} of data){
+    if(!Array.isArray(rows))continue;
+    for(const x of rows){
+      allPicks+=(x.matches||0);
+      let s=byHero.get(x.hero_id);
+      if(!s){s={m:0,w:0};byHero.set(x.hero_id,s)}
+      s.m+=(x.matches||0);s.w+=(x.wins||0);
+    }
+  }
+  rankRowsCache.allPicks=allPicks;
+  rankRowsCache.byHero=byHero;
+  for(const h of HEROES){
+    const s=byHero.get(h.id);
+    if(s&&s.m)s.wr=s.w/s.m;
+  }
+}
 async function loadRankRows(){
   if(rankRowsCache.rows)return rankRowsCache.rows;
-  const ranks=await jget(API+'/v1/assets/ranks','ranks_v1');
-  const tasks=ranks.map(rk=>{
-    const min=rk.tier*9, max=rk.tier===0?0:rk.tier*9+8;
-    return fetch(`${API}/v1/analytics/hero-stats?min_average_badge=${min}&max_average_badge=${max}&bucket=no_bucket&min_hero_matches=5`)
-      .then(r=>r.json())
-      .then(rows=>({rk,rows:Array.isArray(rows)?rows:[]}))
-      .catch(()=>({rk,rows:[]}));
-  });
-  const rows=await Promise.all(tasks);
-  rankRowsCache.rows=rows;
-  return rows;
+  if(rankRowsCache.promise)return rankRowsCache.promise;
+  rankRowsCache.promise=(async()=>{
+    let ranks=await jget(API+'/v1/assets/ranks','ranks_v1');
+    ranks=[...ranks].sort((a,b)=>a.tier-b.tier);
+    let rows=cacheGet('stats_v1');
+    if(!Array.isArray(rows)||rows.length!==ranks.length){
+      rows=await Promise.all(ranks.map(rk=>{
+        const min=rk.tier*9, max=rk.tier===0?0:rk.tier*9+8;
+        return fetch(`${API}/v1/analytics/hero-stats?min_average_badge=${min}&max_average_badge=${max}&bucket=no_bucket&min_hero_matches=5`)
+          .then(r=>r.json())
+          .then(r=>({rk,rows:Array.isArray(r)?r:[]}))
+          .catch(()=>({rk,rows:[]}));
+      }));
+      cacheSet('stats_v1',rows);
+    }
+    rankRowsCache.ranks=ranks;
+    rankRowsCache.rows=rows;
+    computeRankStats(rows);
+    fillRankSelect(ranks);
+    return rows;
+  })();
+  try{return await rankRowsCache.promise}
+  catch(e){rankRowsCache.promise=null;throw e}
 }
+function fillRankSelect(ranks){
+  const sel=document.getElementById('rankFilter');
+  if(!sel)return;
+  sel.innerHTML='<option value="">Все ранги</option>'+ranks.map(r=>`<option value="${r.tier}">${escapeHtml(r.name)}</option>`).join('');
+  sel.value=selectedRankTier==null?'':String(selectedRankTier);
+  sel.onchange=()=>onRankPick(sel.value===''?null:+sel.value,true);
+}
+/* строка выбранного ранга для героя */
+function rankRowFor(data,heroId,tier){
+  const ent=data.find(x=>x.rk.tier===tier);
+  if(!ent)return null;
+  const s=(ent.rows||[]).find(x=>x.hero_id===heroId);
+  return s?{rk:ent.rk,s,ent}:null;
+}
+/* выбор ранга: клик по чипу / селект */
+function onRankPick(tier,fromSelect){
+  if(fromSelect)selectedRankTier=tier;
+  else selectedRankTier=(selectedRankTier===tier)?null:tier;
+  applyRankSelection();
+  refreshCounters(currentHero);
+}
+function animatePill(el,label,val,suffix,cls){
+  el.className='hwr '+cls;
+  if(REDUCED_MOTION){el.textContent=label+val+suffix;return}
+  const from=Math.max(0,val-16),t0=performance.now(),dur=CFG.WR_ANIM_MS;
+  (function tick(now){
+    const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);
+    el.textContent=label+Math.round(from+(val-from)*e)+suffix;
+    if(p<1)requestAnimationFrame(tick);
+  })(t0);
+}
+function animatePick(el,label,val,suffixVal){
+  el.className='hwr mid';
+  if(REDUCED_MOTION||isNaN(val)){el.textContent=label+val.toFixed(1)+suffixVal;return}
+  const from=Math.max(0,val-2.5),t0=performance.now(),dur=CFG.WR_ANIM_MS;
+  (function tick(now){
+    const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);
+    el.textContent=label+(from+(val-from)*e).toFixed(1)+suffixVal;
+    if(p<1)requestAnimationFrame(tick);
+  })(t0);
+}
+/* пересчёт винрейта/пикрейта героя под выбранный ранг */
+function applyRankSelection(){
+  const data=rankRowsCache.rows;
+  if(!data||!currentHero)return;
+  const heroId=currentHero;
+  const sel=document.getElementById('rankFilter');
+  if(sel)sel.value=selectedRankTier==null?'':String(selectedRankTier);
+  document.querySelectorAll('#rankRow .rchip').forEach(c=>{
+    const on=selectedRankTier!=null&&+c.dataset.tier===selectedRankTier;
+    c.classList.toggle('sel',on);
+    c.setAttribute('aria-pressed',on?'true':'false');
+  });
+  const hw=document.getElementById('heroWr'),hp=document.getElementById('heroPick');
+  const mh=document.getElementById('mhWr');
+  const meta=document.getElementById('rankMeta');
+  if(selectedRankTier==null){
+    let totalM=0,totalW=0;
+    for(const {rows} of data){
+      const s=(rows||[]).find(x=>x.hero_id===heroId);
+      if(s){totalM+=s.matches||0;totalW+=s.wins||0}
+    }
+    if(totalM>0){
+      const ovr=Math.round(100*totalW/totalM);
+      animatePill(hw,'Винрейт ',ovr,'% · '+fmtMatches(totalM)+' матчей',ovr>50?'good':(ovr<50?'bad':'mid'));
+      const allPicks=rankRowsCache.allPicks||0;
+      const pickRate=totalM/Math.max(1,allPicks/12)*100;
+      animatePick(hp,'Пикрейт ',pickRate,'%');
+      hw.style.display='inline-block';hp.style.display='inline-block';
+      hw.title='Винрейт по всем рангам · '+totalM.toLocaleString('ru-RU')+' матчей';
+      hp.title='Пикрейт: как часто выбирают героя относительно среднего по всем героям';
+      if(mh){mh.textContent='WR '+ovr+'%';mh.className='hwr '+(ovr>50?'good':(ovr<50?'bad':'mid'));mh.style.display='inline-block'}
+      if(meta)meta.textContent='все ранги · '+fmtMatches(totalM)+' матчей';
+    }else{
+      hw.style.display='none';hp.style.display='none';if(mh)mh.style.display='none';
+      if(meta)meta.textContent='нет данных по матчам';
+    }
+    return;
+  }
+  const rr=rankRowFor(data,heroId,selectedRankTier);
+  const rn=rankNameByTier(selectedRankTier)||'ранг';
+  if(!rr||!rr.s.matches){
+    hw.className='hwr mid';hw.style.display='inline-block';hw.textContent='Винрейт — нет матчей';
+    hp.style.display='none';if(mh)mh.style.display='none';
+    if(meta)meta.textContent=rn+': нет матчей';
+    return;
+  }
+  const wr=Math.round(100*rr.s.wins/rr.s.matches);
+  animatePill(hw,'Винрейт ',wr,'% · '+fmtMatches(rr.s.matches)+' матчей ('+rn+')',wr>50?'good':(wr<50?'bad':'mid'));
+  let rankPicks=0;
+  for(const x of (rr.ent.rows||[]))rankPicks+=(x.matches||0);
+  const pickRate=rr.s.matches/Math.max(1,rankPicks/12)*100;
+  animatePick(hp,'Пикрейт ',pickRate,'%');
+  hw.style.display='inline-block';hp.style.display='inline-block';
+  hw.title='Винрейт по рангу '+rn+' · '+rr.s.matches.toLocaleString('ru-RU')+' матчей';
+  hp.title='Пикрейт в ранге '+rn;
+  if(mh){mh.textContent='WR '+wr+'%';mh.className='hwr '+(wr>50?'good':(wr<50?'bad':'mid'));mh.style.display='inline-block'}
+  if(meta)meta.textContent=rn+' · '+fmtMatches(rr.s.matches)+' матчей';
+}
+/* отрисовка чипов рангов + загрузка данных */
 function renderHeroRanks(heroId){
   loadRankRows().then(data=>{
+    if(currentHero!==heroId)return;
     const row=document.getElementById('rankRow');
+    const card=document.getElementById('rankCard');
     row.innerHTML='';
-    let any=false,totalM=0,totalW=0;
-    let idx=0;
+    let any=false,idx=0;
     for(const {rk,rows} of data){
       const s=(rows||[]).find(x=>x.hero_id===heroId);
       if(!s||!s.matches)continue;
-      any=true;totalM+=s.matches;totalW+=s.wins;
+      any=true;
       const wr=Math.round(100*s.wins/s.matches);
-      const el=document.createElement('div');
-      el.className='rchip';
       const cls=wr>50?'good':(wr<50?'bad':'mid');
       const im=rk.images||{};
       const img=im.small_webp||im.small||im.large_webp||im.large||im.chalk_webp||im.chalk;
-      el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей';
+      const el=document.createElement('button');
+      el.type='button';
+      el.className='rchip';
+      el.dataset.tier=rk.tier;
+      el.setAttribute('aria-pressed',selectedRankTier===rk.tier?'true':'false');
+      el.setAttribute('aria-label',`${rk.name}: винрейт ${wr}%, ${s.matches} матчей. Нажмите, чтобы отфильтровать`);
+      el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей · нажми на ранг, чтобы отфильтровать';
       el.innerHTML=`${img?`<img loading="lazy" src="${img}" alt="">`:''}
         <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}"><span class="rv">${wr}</span>% · ${fmtMatches(s.matches)}</div><div class="rbar ${cls}"><i></i></div></div>`;
+      el.addEventListener('click',()=>onRankPick(rk.tier));
       row.appendChild(el);
       // бар винрейта: растёт с 50%-отметкой
       const barEl=el.querySelector('.rbar i');
       setTimeout(()=>{barEl.style.width=wr+'%'},120+idx*90);
-      // счётчик как у основного винрейта — с каскадной задержкой по рангам
+      // счётчик с каскадной задержкой по рангам
       const rvEl=el.querySelector('.rv');
-      const from=Math.max(0,wr-14), t0=performance.now()+idx*CFG.RANK_STAGGER_MS, dur=CFG.RANK_ANIM_MS;
+      const from=Math.max(0,wr-14),t0=performance.now()+idx*CFG.RANK_STAGGER_MS,dur=CFG.RANK_ANIM_MS;
       (function tick(now){
-        const p=Math.min(1,Math.max(0,(now-t0)/dur)), e=1-Math.pow(1-p,3);
+        const p=Math.min(1,Math.max(0,(now-t0)/dur)),e=1-Math.pow(1-p,3);
         rvEl.textContent=Math.round(from+(wr-from)*e);
         if(p<1)requestAnimationFrame(tick);
       })(performance.now());
       idx++;
     }
-    document.getElementById('rankCard').style.display=any?'block':'none';
-    if(any)popIn(document.getElementById('rankCard'),60);
-    const hw=document.getElementById('heroWr');
-    const hp=document.getElementById('heroPick');
-    if(any&&totalM>0){
-      const ovr=Math.round(100*totalW/totalM);
-      hw.className='hwr '+(ovr>50?'good':(ovr<50?'bad':'mid'));
-      hw.style.display='inline-block';
-      // счётчик: цифры накручиваются до значения (если система не просит меньше анимаций)
-      const label='Винрейт ';
-      const suffix='% · '+fmtMatches(totalM)+' матчей';
-      if(REDUCED_MOTION){hw.textContent=label+ovr+suffix}
-      else{
-        const from=Math.max(0,ovr-16), t0=performance.now(), dur=CFG.WR_ANIM_MS;
-        (function tick(now){
-          const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
-          hw.textContent=label+Math.round(from+(ovr-from)*e)+suffix;
-          if(p<1)requestAnimationFrame(tick);
-        })(t0);
-      }
-      // пикрейт героя: доля матчей, где герой был выбран (все ранги)
-      let allPicks=0;
-      for(const {rows} of data){if(!rows)continue;for(const x of rows)allPicks+=(x.matches||0)}
-      const pickRate=totalM/Math.max(1,allPicks/12)*100;
-      hp.className='hwr mid';
-      hp.style.display='inline-block';
-      if(REDUCED_MOTION){hp.textContent='Пикрейт '+pickRate.toFixed(1)+'%'}
-      else{
-        const pfrom=Math.max(0,pickRate-2.5), pt0=performance.now(), pdur=CFG.WR_ANIM_MS;
-        (function ptick(now){
-          const p=Math.min(1,(now-pt0)/pdur), e=1-Math.pow(1-p,3);
-          hp.textContent='Пикрейт '+(pfrom+(pickRate-pfrom)*e).toFixed(1)+'%';
-          if(p<1)requestAnimationFrame(ptick);
-        })(pt0);
-      }
-    }
+    card.style.display=any?'block':'none';
+    if(any)reveal(card,60);
+    applyRankSelection();
+    if(document.getElementById('metaWeek').hidden)renderMetaWeek();
+    refreshOpenOverlays();
     sweepLoaded();
-  }).catch(()=>{});
+  }).catch(()=>{
+    if(currentHero!==heroId)return;
+    const card=document.getElementById('rankCard'),row=document.getElementById('rankRow');
+    card.style.display='block';
+    row.innerHTML='<span class="err">Не удалось загрузить статистику по рангам.</span> <button class="cta ghost retry-btn" id="retryRanks" type="button">Повторить</button>';
+    const rb=document.getElementById('retryRanks');
+    if(rb)rb.onclick=()=>{rankRowsCache.promise=null;rankRowsCache.rows=null;rankRowsCache.byHero=null;document.getElementById('rankRow').innerHTML='<span class="skel skel-chip"></span>'.repeat(6);renderHeroRanks(heroId)};
+  });
+}
+/* «мета недели»: топ героев по винрейту среди всех рангов */
+function renderMetaWeek(){
+  const box=document.getElementById('metaWeek');
+  const byHero=rankRowsCache.byHero,allPicks=rankRowsCache.allPicks||0;
+  if(!box||!byHero||!allPicks)return;
+  let minM=5000;
+  const all=HEROES.map(h=>{const s=byHero.get(h.id);return s&&s.m?{h,m:s.m,w:s.w,wr:s.w/s.m}:null}).filter(Boolean);
+  if(all.filter(x=>x.m>=minM).length<3)minM=1500;
+  const arr=all.filter(x=>x.m>=minM).sort((a,b)=>b.wr-a.wr).slice(0,3);
+  if(!arr.length)return;
+  box.innerHTML='<span class="mw-label">🔥 Мета недели</span>'+arr.map(x=>
+    `<button class="mw-chip" type="button" data-id="${x.h.id}" title="${escapeHtml(x.h.name)}: винрейт ${(x.wr*100).toFixed(1)}% · ${fmtMatches(x.m)} матчей. Нажми, чтобы открыть"><img loading="lazy" src="${x.h.small||''}" alt=""><span>${escapeHtml(x.h.name)}</span><b>${(x.wr*100).toFixed(1)}%</b></button>`
+  ).join('');
+  box.hidden=false;
+  box.querySelectorAll('.mw-chip').forEach(b=>b.onclick=()=>selectHero(+b.dataset.id,{scroll:true}));
+  sweepLoaded();
 }
 
 function renderAbilities(heroId){
+
   const card=document.getElementById('abilCard');
   const grid=document.getElementById('abilGrid');
   const h=HEROES.find(x=>x.id===heroId);
@@ -971,7 +1341,7 @@ function renderAbilities(heroId){
     grid.appendChild(el);
   });
   card.style.display=any?'block':'none';
-  if(any)popIn(card,120);
+  if(any)reveal(card,120);
   sweepLoaded();
 }
 
@@ -981,7 +1351,7 @@ function counterChip(x,cls){
   const el=document.createElement('div');
   el.className='cchip '+cls;
   el.title='Открыть билд: '+h.name;
-  el.innerHTML=`<img loading="lazy" src="${h.card||h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
+  el.innerHTML=`<img loading="lazy" src="${h.img||h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
   el.tabIndex=0;el.setAttribute('role','button');
   el.setAttribute('aria-label','Матчап: '+h.name+', '+Math.round(x.wr*100)+'%');
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
@@ -999,7 +1369,7 @@ function renderCounters(data){
   easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
   document.getElementById('counterMeta').textContent=(data.label||'')+' · клик откроет героя';
   card.style.display=any?'block':'none';
-  if(any)popIn(card,0);
+  if(any)reveal(card,0);
   sweepLoaded();
 }
 
@@ -1084,11 +1454,418 @@ function popIn(el,delay){
 function sweepLoaded(){document.querySelectorAll('img').forEach(im=>{if(im.complete)im.classList.add('ld')})}
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.add('ld')},true);
 
-document.getElementById('heroFilter').addEventListener('input',e=>filterHeroes(e.target.value));
-document.getElementById('heroFilter').addEventListener('keydown',e=>{
+/* ---------- мелкие помощники UI ---------- */
+function reveal(el,delay){
+  if(!el||REDUCED_MOTION)return;
+  el.classList.remove('reveal');void el.offsetWidth;
+  el.style.animationDelay=(delay||0)+'ms';
+  el.classList.add('reveal');
+}
+let toastTimer=null;
+function toast(msg){
+  const t=document.getElementById('toast');
+  if(!t)return;
+  t.textContent=msg;t.classList.add('on');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2100);
+}
+async function copyText(txt){
+  try{
+    if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);return true}
+  }catch(e){}
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=txt;ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);ta.focus();ta.select();
+    const ok=document.execCommand('copy');
+    ta.remove();return ok;
+  }catch(e){return false}
+}
+function flashBtn(btn,text,ms){
+  if(!btn)return;
+  const orig=btn.dataset.orig||btn.textContent;
+  btn.dataset.orig=orig;btn.textContent=text;
+  clearTimeout(btn._ft);
+  btn._ft=setTimeout(()=>{btn.textContent=orig;delete btn.dataset.orig},ms||1500);
+}
+
+/* главный поиск: / фокусирует, Esc очищает, Enter открывает первого найденного */
+const heroFilterEl=document.getElementById('heroFilter');
+heroFilterEl.addEventListener('input',e=>filterHeroes(e.target.value));
+heroFilterEl.addEventListener('keydown',e=>{
   if(e.key==='Enter'){const f=filterHeroes(e.target.value);if(f)selectHero(f.id,{scroll:true});e.target.blur()}
+  else if(e.key==='Escape'){
+    e.stopPropagation();
+    if(e.target.value){e.target.value='';filterHeroes('')}else e.target.blur();
+  }
 });
 
+/* ---------- модалки: общие функции ---------- */
+let lastFocusBeforeModal=null;
+function anyModalOpen(){return !document.getElementById('allHeroesModal').hidden||!document.getElementById('compareModal').hidden}
+function openModal(id,focusEl){
+  lastFocusBeforeModal=document.activeElement;
+  document.getElementById(id).hidden=false;
+  document.body.classList.add('modal-open');
+  hideTip();
+  if(focusEl)setTimeout(()=>{try{focusEl.focus();if(focusEl.select)focusEl.select()}catch(e){}},30);
+}
+function closeModal(id){
+  const m=document.getElementById(id);
+  if(!m||m.hidden)return;
+  m.hidden=true;
+  if(!anyModalOpen()){
+    document.body.classList.remove('modal-open');
+    if(lastFocusBeforeModal&&document.contains(lastFocusBeforeModal)){try{lastFocusBeforeModal.focus({preventScroll:true})}catch(e){}}
+    lastFocusBeforeModal=null;
+  }
+}
+function trapFocus(e,card){
+  if(e.key!=='Tab')return;
+  const f=[...card.querySelectorAll('button,a[href],input,select,summary,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&el.offsetParent!==null);
+  if(!f.length)return;
+  const first=f[0],last=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+}
+
+/* ---------- все герои: сетка + поиск + роли + сортировка ---------- */
+const ahState={role:'all',sort:'name',q:''};
+let ahBuilt=false;
+function buildAllHeroesUI(){
+  if(ahBuilt)return;
+  ahBuilt=true;
+  const roles=document.getElementById('ahRoles');
+  const defs=[['all','Все'],...HERO_TYPES.map(t=>[t,HERO_TYPE_RU[t]||t])];
+  roles.innerHTML=defs.map(([k,label])=>`<button type="button" class="ah-role${k==='all'?' on':''}" data-role="${k}">${escapeHtml(label)}</button>`).join('');
+  roles.addEventListener('click',e=>{
+    const b=e.target.closest('.ah-role');
+    if(!b)return;
+    ahState.role=b.dataset.role;
+    roles.querySelectorAll('.ah-role').forEach(x=>x.classList.toggle('on',x===b));
+    renderAllHeroes();
+  });
+  const sort=document.getElementById('ahSort');
+  sort.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-sort]');
+    if(!b)return;
+    ahState.sort=b.dataset.sort;
+    sort.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    renderAllHeroes();
+  });
+  const search=document.getElementById('ahSearch');
+  search.addEventListener('input',()=>{ahState.q=search.value;renderAllHeroes()});
+  search.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      const first=document.querySelector('#ahGrid .ah-item');
+      if(first)first.click();
+    }else if(e.key==='ArrowDown'){
+      const first=document.querySelector('#ahGrid .ah-item');
+      if(first){e.preventDefault();first.focus()}
+    }
+  });
+  const grid=document.getElementById('ahGrid');
+  grid.addEventListener('keydown',e=>{
+    if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key))return;
+    const items=[...grid.querySelectorAll('.ah-item')];
+    const i=items.indexOf(document.activeElement);
+    if(i<0)return;
+    e.preventDefault();
+    // число колонок вычисляем по факту
+    const cols=Math.max(1,Math.round(grid.clientWidth/Math.max(1,items[0].offsetWidth)));
+    let n=i;
+    if(e.key==='ArrowRight')n=Math.min(items.length-1,i+1);
+    else if(e.key==='ArrowLeft')n=Math.max(0,i-1);
+    else if(e.key==='ArrowDown')n=Math.min(items.length-1,i+cols);
+    else n=Math.max(0,i-cols);
+    if(items[n])items[n].focus();
+  });
+  document.getElementById('ahClose').onclick=()=>closeModal('allHeroesModal');
+  document.getElementById('allHeroesModal').addEventListener('click',e=>{if(e.target.id==='allHeroesModal')closeModal('allHeroesModal')});
+  document.getElementById('ahCard').addEventListener('keydown',e=>trapFocus(e,e.currentTarget));
+}
+function renderAllHeroes(){
+  const grid=document.getElementById('ahGrid');
+  if(!grid)return;
+  const byHero=rankRowsCache.byHero;
+  const q=ahState.q.trim().toLowerCase();
+  let list=HEROES.filter(h=>heroMatch(h,q)&&(ahState.role==='all'||h.type===ahState.role));
+  const sort=ahState.sort;
+  if(sort==='pop'||sort==='wr'){
+    if(!byHero){
+      // статистика ещё грузится — покажем алфавит и перерисуем после загрузки
+      loadRankRows().then(()=>refreshOpenOverlays()).catch(()=>{});
+    }else{
+      list=[...list].sort((a,b)=>{
+        const sa=byHero.get(a.id)||{m:0,w:0},sb=byHero.get(b.id)||{m:0,w:0};
+        if(sort==='pop')return sb.m-sa.m;
+        return (sb.w/Math.max(1,sb.m))-(sa.w/Math.max(1,sa.m))||sb.m-sa.m;
+      });
+    }
+  }else{
+    list=[...list].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  }
+  const total=HEROES.length;
+  const cnt=document.getElementById('ahCount');
+  if(cnt)cnt.textContent=list.length===total?total+' героев':list.length+' из '+total;
+  if(!list.length){
+    grid.innerHTML='<div class="ah-empty">Ничего не нашлось 🤷 попробуй другое имя или сбрось фильтр роли.</div>';
+    return;
+  }
+  grid.innerHTML='';
+  for(const h of list){
+    const s=byHero&&byHero.get(h.id);
+    const wrCls=s&&s.m?(s.w/Math.max(1,s.m)>0.5?'good':'bad'):'';
+    const el=document.createElement('button');
+    el.type='button';
+    el.className='ah-item'+(h.id===currentHero?' active':'');
+    el.dataset.id=h.id;
+    el.style.setProperty('--chip-accent',h.accent||'#e8400d');
+    el.setAttribute('aria-label','Открыть героя: '+h.name+(h.ru?' ('+h.ru+')':''));
+    el.innerHTML=`<div class="chipimg"><img class="cbg" loading="lazy" draggable="false" src="${h.small||''}" alt=""><img class="cface" loading="lazy" draggable="false" src="${h.small||''}" alt=""></div>
+      <div class="ah-name">${escapeHtml(h.name)}</div>
+      <div class="ah-ru">${escapeHtml(h.ru||' ')}</div>
+      <div class="ah-meta"><span class="ah-wr ${wrCls}">${s&&s.m?Math.round(100*s.w/s.m)+'% WR':'—'}</span><span class="ah-role-txt">${escapeHtml(h.typeRu||'')}</span></div>`;
+    el.addEventListener('click',()=>{closeModal('allHeroesModal');selectHero(h.id,{scroll:true})});
+    grid.appendChild(el);
+  }
+}
+function openAllHeroes(){
+  if(!document.getElementById('compareModal').hidden)closeModal('compareModal');
+  buildAllHeroesUI();
+  const search=document.getElementById('ahSearch');
+  if(search.value!==ahState.q)search.value=ahState.q;
+  renderAllHeroes();
+  openModal('allHeroesModal',search);
+  if(!rankRowsCache.byHero)loadRankRows().then(()=>refreshOpenOverlays()).catch(()=>{});
+}
+
+/* ---------- сравнение героев ---------- */
+let cmpSeq=0;
+function fillCompareSelects(){
+  const a=document.getElementById('cmpA'),b=document.getElementById('cmpB');
+  const opts=HEROES.map(h=>`<option value="${h.id}">${escapeHtml(h.name)}${h.ru?' · '+escapeHtml(h.ru):''}</option>`).join('');
+  if(a.options.length!==HEROES.length){a.innerHTML=opts;b.innerHTML=opts}
+  if(!a.value)a.value=String(currentHero||HEROES[0].id);
+  if(!b.value||b.value===a.value)b.value=String((HEROES.find(h=>String(h.id)!==a.value)||HEROES[0]).id);
+  a.onchange=()=>{if(b.value===a.value)b.value=String((HEROES.find(h=>String(h.id)!==a.value)||HEROES[0]).id);renderCompare()};
+  b.onchange=()=>{if(b.value===a.value)a.value=String((HEROES.find(h=>String(h.id)!==b.value)||HEROES[0]).id);renderCompare()};
+  document.getElementById('cmpSwap').onclick=()=>{const t=a.value;a.value=b.value;b.value=t;renderCompare()};
+}
+function openCompare(){
+  if(!document.getElementById('allHeroesModal').hidden)closeModal('allHeroesModal');
+  fillCompareSelects();
+  renderCompare();
+  openModal('compareModal',document.getElementById('cmpA'));
+  if(!rankRowsCache.byHero)loadRankRows().then(()=>refreshOpenOverlays()).catch(()=>{});
+}
+function heroStatsForCompare(id){
+  const byHero=rankRowsCache.byHero;
+  if(!byHero||!rankRowsCache.rows)return null;
+  const s=byHero.get(id)||{m:0,w:0};
+  const wr=s.m?s.w/s.m*100:null;
+  const pick=rankRowsCache.allPicks?s.m/Math.max(1,rankRowsCache.allPicks/12)*100:0;
+  let best=null,bestAny=null,eternus=null;
+  for(const {rk,rows} of rankRowsCache.rows){
+    const r=(rows||[]).find(x=>x.hero_id===id);
+    if(!r||!r.matches)continue;
+    const w=r.wins/r.matches*100;
+    const cand={name:rk.name,wr:w,m:r.matches};
+    if(!bestAny||w>bestAny.wr)bestAny=cand;
+    if(r.matches>=300&&(!best||w>best.wr))best=cand;
+    if(rk.name==='Eternus')eternus={wr:w,m:r.matches};
+  }
+  best=best||bestAny;
+  return {wr,m:s.m,pick,best,eternus};
+}
+function cmpSide(h,valHtml,barPct,win){
+  const color=h.accent||'#e8400d';
+  const who=`<span class="cmp-who"><img src="${h.small||''}" alt=""><span>${escapeHtml(h.name)}</span></span>`;
+  return `<div class="cmp-side${win?' win':''}" style="--hero-accent:${color}">${who}${valHtml}${barPct!=null?`<div class="cmp-bar"><i style="width:${Math.max(0,Math.min(100,barPct)).toFixed(1)}%"></i></div>`:''}</div>`;
+}
+async function renderCompare(){
+  const seq=++cmpSeq;
+  const body=document.getElementById('cmpBody');
+  const a=HEROES.find(h=>h.id===+document.getElementById('cmpA').value);
+  const b=HEROES.find(h=>h.id===+document.getElementById('cmpB').value);
+  if(!a||!b)return;
+  const ha=heroStatsForCompare(a.id),hb=heroStatsForCompare(b.id);
+  if(!ha||!hb){
+    body.innerHTML='<div class="cmp-loading">Загружаем статистику…</div>';
+    try{await loadRankRows()}catch(e){}
+    if(seq!==cmpSeq)return;
+    renderCompare();return;
+  }
+  // лучшие билды (из кеша/API)
+  const [la,lb]=await Promise.allSettled([loadBuilds(a.id),loadBuilds(b.id)]);
+  if(seq!==cmpSeq)return;
+  const ba=la.status==='fulfilled'?la.value[0]:null;
+  const bb=lb.status==='fulfilled'?lb.value[0]:null;
+  const rows=[];
+  // винрейт
+  const wa=ha.wr,wb=hb.wr;
+  rows.push(`<div class="cmp-row">
+    ${cmpSide(a,`<span class="cmp-val"><b>${wa!=null?wa.toFixed(1)+'%':'—'}</b><small>${fmtMatches(ha.m)} матчей</small></span>`,wa,wa!=null&&wb!=null&&wa>wb)}
+    <div class="cmp-label">Винрейт<br>все ранги</div>
+    ${cmpSide(b,`<span class="cmp-val"><b>${wb!=null?wb.toFixed(1)+'%':'—'}</b><small>${fmtMatches(hb.m)} матчей</small></span>`,wb,wb!=null&&wa!=null&&wb>wa)}
+  </div>`);
+  // пикрейт
+  rows.push(`<div class="cmp-row">
+    ${cmpSide(a,`<span class="cmp-val"><b>${ha.pick.toFixed(1)}%</b></span>`,ha.pick,ha.pick>hb.pick)}
+    <div class="cmp-label">Пикрейт</div>
+    ${cmpSide(b,`<span class="cmp-val"><b>${hb.pick.toFixed(1)}%</b></span>`,hb.pick,hb.pick>ha.pick)}
+  </div>`);
+  // матчи
+  rows.push(`<div class="cmp-row">
+    ${cmpSide(a,`<span class="cmp-val"><b>${fmtMatches(ha.m)}</b></span>`,null,ha.m>hb.m)}
+    <div class="cmp-label">Матчей<br>в выборке</div>
+    ${cmpSide(b,`<span class="cmp-val"><b>${fmtMatches(hb.m)}</b></span>`,null,hb.m>ha.m)}
+  </div>`);
+  // Eternus
+  const ea=ha.eternus,eb=hb.eternus;
+  rows.push(`<div class="cmp-row">
+    ${cmpSide(a,`<span class="cmp-val"><b>${ea?ea.wr.toFixed(1)+'%':'—'}</b>${ea?`<small>${fmtMatches(ea.m)} матчей</small>`:''}</span>`,ea?ea.wr:null,ea&&eb&&ea.wr>eb.wr)}
+    <div class="cmp-label">Винрейт<br>Eternus</div>
+    ${cmpSide(b,`<span class="cmp-val"><b>${eb?eb.wr.toFixed(1)+'%':'—'}</b>${eb?`<small>${fmtMatches(eb.m)} матчей</small>`:''}</span>`,eb?eb.wr:null,ea&&eb&&eb.wr>ea.wr)}
+  </div>`);
+  // лучший ранг
+  const bestA=ha.best,bestB=hb.best;
+  rows.push(`<div class="cmp-row">
+    ${cmpSide(a,`<span class="cmp-val"><span class="cmp-name">${bestA?escapeHtml(bestA.name)+' · '+bestA.wr.toFixed(1)+'%':'—'}</span></span>`,null,bestA&&bestB&&bestA.wr>bestB.wr)}
+    <div class="cmp-label">Лучший<br>ранг</div>
+    ${cmpSide(b,`<span class="cmp-val"><span class="cmp-name">${bestB?escapeHtml(bestB.name)+' · '+bestB.wr.toFixed(1)+'%':'—'}</span></span>`,null,bestA&&bestB&&bestB.wr>bestA.wr)}
+  </div>`);
+  // топ-билд
+  const nameA=ba?ba.hero_build.name.trim():'—',nameB=bb?bb.hero_build.name.trim():'—';
+  const metaA=ba?buildMetaLine(ba):'',metaB=bb?buildMetaLine(bb):'';
+  const wrA=ba&&ba.eu?ba.eu.wr:null,wrB=bb&&bb.eu?bb.eu.wr:null;
+  rows.push(`<div class="cmp-row">
+    ${cmpSide(a,`<span class="cmp-val"><span class="cmp-name">${escapeHtml(nameA)}</span>${metaA?`<small>${escapeHtml(metaA)}</small>`:''}${ba&&ba.featured?'<span class="badge-best">★ Лучший</span>':''}</span>`,null,wrA!=null&&wrB!=null&&wrA>wrB)}
+    <div class="cmp-label">Лучший<br>билд</div>
+    ${cmpSide(b,`<span class="cmp-val"><span class="cmp-name">${escapeHtml(nameB)}</span>${metaB?`<small>${escapeHtml(metaB)}</small>`:''}${bb&&bb.featured?'<span class="badge-best">★ Лучший</span>':''}</span>`,null,wrA!=null&&wrB!=null&&wrB>wrA)}
+  </div>`);
+  body.innerHTML=rows.join('');
+  [...body.querySelectorAll('.cmp-bar i')].forEach(i=>{const w=i.style.width;i.style.width='0';requestAnimationFrame(()=>{i.style.width=w})});
+}
+function refreshOpenOverlays(){
+  if(!document.getElementById('allHeroesModal').hidden)renderAllHeroes();
+  if(!document.getElementById('compareModal').hidden)renderCompare();
+}
+
+/* ---------- ссылки на разделы, липкая навигация, скроллспай ---------- */
+function scrollToSec(sec,smooth){
+  if(!sec)return;
+  const el=document.getElementById(SEC[sec]||sec);
+  if(!el)return;
+  currentSec=SEC[sec]?sec:currentSec;
+  el.scrollIntoView({behavior:smooth===false||REDUCED_MOTION?'auto':'smooth',block:'start'});
+  writeHash(currentHero,currentBuild?currentBuild.hero_build.hero_build_id:null,currentSec,'replace');
+}
+function setActiveNav(sec){
+  const nav=document.getElementById('mhNav');
+  if(!nav)return;
+  nav.querySelectorAll('.mh-link').forEach(l=>l.classList.toggle('active',l.dataset.sec===sec));
+  const act=nav.querySelector('.mh-link.active');
+  if(act&&nav.scrollWidth>nav.clientWidth){try{act.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}}
+}
+(function(){
+  const nav=document.getElementById('mhNav');
+  nav.addEventListener('click',e=>{
+    const b=e.target.closest('.mh-link');
+    if(!b)return;
+    const sec=b.dataset.sec;
+    if(!sec||!SEC[sec])return;
+    scrollToSec(sec,true);
+    setActiveNav(sec);
+  });
+})();
+let spyQueued=false;
+addEventListener('scroll',()=>{
+  if(spyQueued)return;
+  spyQueued=true;
+  requestAnimationFrame(()=>{
+    spyQueued=false;
+    const mh=document.getElementById('miniHead');
+    if(!mh||!mh.classList.contains('show'))return;
+    const line=150;
+    let cur=null,bestTop=-Infinity;
+    // активен раздел, который начался последним из уже пройденных линию чтения
+    for(const name of Object.keys(SEC)){
+      const el=document.getElementById(SEC[name]);
+      if(!el||el.offsetParent===null)continue;
+      const top=el.getBoundingClientRect().top;
+      if(top<=line&&top>bestTop){bestTop=top;cur=name}
+    }
+    setActiveNav(cur);
+  });
+},{passive:true});
+
+/* ---------- горячие клавиши и popstate ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if(!document.getElementById('allHeroesModal').hidden){e.preventDefault();closeModal('allHeroesModal');return}
+    if(!document.getElementById('compareModal').hidden){e.preventDefault();closeModal('compareModal');return}
+    const ri=document.getElementById('rankInfo');if(ri&&ri.open)ri.open=false;
+    closeBpicker();
+    return;
+  }
+  if(e.ctrlKey||e.metaKey){
+    if((e.key||'').toLowerCase()==='k'){e.preventDefault();openAllHeroes();return}
+    return;
+  }
+  if(e.altKey)return;
+  const t=e.target;
+  const inField=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
+  // '/' — фокус в поиск героя
+  if(e.key==='/'&&!inField&&!anyModalOpen()){e.preventDefault();heroFilterEl.focus();heroFilterEl.select()}
+});
+addEventListener('popstate',()=>{
+  const hp=hashParams();
+  if(hp.hero&&hp.hero!==currentHero&&HEROES&&HEROES.some(h=>h.id===hp.hero)){
+    selectHero(hp.hero,{fromHash:true,build:hp.build||null});
+  }else if(hp.hero===currentHero){
+    if(hp.build&&heroBuilds.length){
+      const b=heroBuilds.find(x=>x.hero_build.hero_build_id===hp.build);
+      if(b&&b!==currentBuild)renderBuild(b);
+    }
+    if(hp.sec&&SEC[hp.sec]){currentSec=hp.sec;scrollToSec(hp.sec,true)}
+  }
+});
+
+/* ---------- инициализация UI-обвязки (после загрузки героев) ---------- */
+function initUI(){
+  // шапка: все герои / сравнение
+  document.getElementById('allHeroesBtn').onclick=openAllHeroes;
+  document.getElementById('compareBtn').onclick=openCompare;
+  document.getElementById('cmpClose').onclick=()=>closeModal('compareModal');
+  document.getElementById('compareModal').addEventListener('click',e=>{if(e.target.id==='compareModal')closeModal('compareModal')});
+  document.getElementById('cmpCard').addEventListener('keydown',e=>trapFocus(e,e.currentTarget));
+  // ссылка на героя (с выбранным билдом и разделом)
+  document.getElementById('heroShareBtn').onclick=async()=>{
+    if(currentHero)writeHash(currentHero,currentBuild?currentBuild.hero_build.hero_build_id:null,currentSec,'replace');
+    const ok=await copyText(location.href);
+    if(ok)toast('Ссылка скопирована ✓');
+    else toast('Не удалось скопировать ссылку');
+  };
+  // список билдов
+  document.getElementById('bpickBtn').onclick=e=>{
+    e.stopPropagation();
+    const pk=document.getElementById('bpicker'),pb=document.getElementById('bpickBtn');
+    const open=pk.hidden;
+    pk.hidden=!open;pb.setAttribute('aria-expanded',open?'true':'false');
+  };
+  document.addEventListener('click',e=>{
+    const pk=document.getElementById('bpicker');
+    if(pk&&!pk.hidden&&!e.target.closest('#bpicker')&&!e.target.closest('#bpickBtn'))closeBpicker();
+    const ri=document.getElementById('rankInfo');
+    if(ri&&ri.open&&!e.target.closest('#rankInfo'))ri.open=false;
+  });
+  // нижняя панель на мобильных: те же действия, что и кнопки в билде
+  document.getElementById('mbarItems').onclick=()=>{const b=document.getElementById('copyBtn');if(b)b.click()};
+  document.getElementById('mbarId').onclick=()=>{const b=document.getElementById('copyIdBtn');if(b)b.click()};
+}
+
+/* ошибка загрузки */
 function showFatal(msg){
   const el=document.getElementById('listLoading');
   el.innerHTML='<span class="err">'+escapeHtml(msg)+'</span><br><button class="cta ghost retry-btn" style="margin-top:12px" onclick="location.reload()">Обновить страницу</button>';
@@ -1148,13 +1925,19 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
   const mh=document.getElementById('miniHead');
   const card=document.getElementById('heroCard');
   const obs=new IntersectionObserver(es=>{
-    es.forEach(x=>mh.classList.toggle('show',!x.isIntersecting&&x.boundingClientRect.top<0));
+    es.forEach(x=>{
+      const show=!x.isIntersecting&&x.boundingClientRect.top<0;
+      const was=mh.classList.contains('show');
+      mh.classList.toggle('show',show);
+      // после появления мини-шапки сразу подсветить текущий раздел
+      if(show&&!was)setTimeout(()=>window.dispatchEvent(new Event('scroll')),370);
+    });
   },{threshold:0});
   obs.observe(card);
-  document.getElementById('toTop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+  document.getElementById('toTop').onclick=()=>window.scrollTo({top:0,behavior:REDUCED_MOTION?'auto':'smooth'});
 })();
 
-/* ---------- карточка билда для шаринга (canvas → PNG) ---------- */
+/* ---------- карточка билда для шаринга (canvas → PNG; на мобильных — «Поделиться») ---------- */
 (function(){
   const btn=document.getElementById('shareBtn');
   const loadImg=src=>new Promise(res=>{
@@ -1162,8 +1945,11 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
     i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;
   });
   btn.addEventListener('click',async()=>{
-    if(!currentBuild)return;
-    const old=btn.textContent;
+    if(!currentBuild||btn._busy)return;
+    btn._busy=true;
+    const orig=btn.dataset.orig||btn.textContent;
+    btn.dataset.orig=orig;
+    clearTimeout(btn._ft);
     btn.textContent='Рисую…';
     try{
       const b=currentBuild.hero_build;
@@ -1190,46 +1976,66 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
       ctx.fillStyle='#e6edf3';
       ctx.font='600 62px Oswald, sans-serif';
       ctx.fillText(h.name.toUpperCase(),48,118);
-      ctx.font='400 24px Oswald, sans-serif';
+      ctx.font='400 21px Oswald, sans-serif';
       ctx.fillStyle='#8b949e';
-      ctx.fillText(h.role||'',48,158);
+      let role=(h.ru?h.ru+' · ':'')+(h.role||'');
+      if(ctx.measureText(role).width>470)role=role.slice(0,Math.max(10,Math.floor(role.length*470/ctx.measureText(role).width)))+'…';
+      ctx.fillText(role,48,158);
       // винрейт
-      const wr=document.getElementById('heroWr').textContent;
-      ctx.font='600 30px Oswald, sans-serif';
-      ctx.fillStyle='#3fb950';
-      ctx.fillText(wr,48,214);
+      const wrEl=document.getElementById('heroWr');
+      const wr=(wrEl&&wrEl.style.display!=='none'?wrEl.textContent:'')||'';
+      if(wr){
+        ctx.font='600 30px Oswald, sans-serif';
+        ctx.fillStyle='#3fb950';
+        ctx.fillText(wr.length>46?wr.slice(0,46)+'…':wr,48,214);
+      }
       // билд
       ctx.font='500 20px Oswald, sans-serif';
       ctx.fillStyle='#6b7683';
-      ctx.fillText('БИЛД: '+b.name.slice(0,48),48,262);
-      // предметы
-      const rows=[...document.querySelectorAll('.item')].slice(0,9);
-      let y=322;
-      for(const row of rows){
+      ctx.fillText('БИЛД: '+(b.name.length>48?b.name.slice(0,48)+'…':b.name),48,262);
+      // предметы: две колонки по 5 строк, чтобы всё влезло в карточку
+      const rows=[...document.querySelectorAll('.item')].slice(0,10);
+      const colX=[48,424];
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i];
+        const cx=colX[i<5?0:1], y=322+(i%5)*62;
         const src=row.querySelector('img').src;
         const im=await loadImg(src);
-        if(im){ctx.drawImage(im,48,y-27,42,42)}
+        if(im){ctx.drawImage(im,cx,y-27,40,40)}
         ctx.fillStyle='#e6edf3';
-        ctx.font='600 23px Oswald, sans-serif';
-        ctx.fillText(row.querySelector('.n').textContent,106,y);
+        ctx.font='600 20px Oswald, sans-serif';
+        let nm=row.querySelector('.n').textContent;
+        if(ctx.measureText(nm).width>280)nm=nm.slice(0,Math.max(6,Math.floor(nm.length*280/ctx.measureText(nm).width)))+'…';
+        ctx.fillText(nm,cx+52,y);
         const p=row.querySelector('.p').textContent;
-        if(p){ctx.font='400 18px Oswald, sans-serif';ctx.fillStyle='#6b7683';ctx.fillText(p,106,y+24)}
-        y+=60;
+        if(p){ctx.font='400 16px Oswald, sans-serif';ctx.fillStyle='#8b949e';ctx.fillText(p,cx+52,y+22)}
       }
       // футер
       ctx.font='500 20px Oswald, sans-serif';
       ctx.fillStyle='#6b7683';
       ctx.fillText('hz1337 · gandon32208.github.io/hz1337',48,H-34);
-      const a=document.createElement('a');
-      a.download='build-'+h.name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'-')+'.png';
-      a.href=cv.toDataURL('image/png');
-      a.click();
-      btn.textContent='Скачано ✓';
-      setTimeout(()=>btn.textContent=old,1500);
+      const fname='build-'+h.name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'-')+'.png';
+      const blob=await new Promise(r=>{try{cv.toBlob(r,'image/png')}catch(e){r(null)}});
+      const file=blob?new File([blob],fname,{type:'image/png'}):null;
+      // на устройствах с нативным «Поделиться» — открыть меню шаринга, иначе скачать файл
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&window.matchMedia&&matchMedia('(pointer: coarse)').matches){
+        try{
+          await navigator.share({files:[file],title:h.name+' — билд',text:'Билд для '+h.name+' на hz1337'});
+        }catch(e){
+          if(e&&e.name==='AbortError'){btn._busy=false;btn.textContent=orig;delete btn.dataset.orig;return}
+        }
+        flashBtn(btn,'Готово ✓',1500);
+      }else{
+        const a=document.createElement('a');
+        a.download=fname;
+        a.href=cv.toDataURL('image/png');
+        a.click();
+        flashBtn(btn,'Скачано ✓',1500);
+      }
     }catch(e){
       console.warn('share error',e);
-      btn.textContent='Не получилось — попробуй ещё раз';
-      setTimeout(()=>btn.textContent=old,2500);
+      flashBtn(btn,'Не получилось — попробуй ещё раз',2400);
     }
+    btn._busy=false;
   });
 })();
