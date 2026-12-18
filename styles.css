@@ -900,3 +900,26 @@
   @media(prefers-reduced-motion:reduce){
     .im-item,.im-tip,.im-spinner{animation:none!important;transition:none!important}
   }
+
+  /* ===================== v10: тренд винрейта героя ===================== */
+  .hero-overlay .hwr.trend{display:inline-flex;align-items:center;gap:8px;padding:4px 13px 4px 8px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .hwr.trend .tr-svg{display:block;flex:0 0 auto;overflow:visible}
+  .hwr.trend .tr-area{fill:currentColor;opacity:.16}
+  .hwr.trend .tr-line{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .hwr.trend .tr-dot{fill:currentColor}
+  .hwr.trend .tr-val{white-space:nowrap}
+  .hero-overlay .hwr.trend.up{color:#8ce8a8}
+  .hero-overlay .hwr.trend.down{color:#ff9d8a}
+  .hero-overlay .hwr.trend.flat{color:#fff}
+  html[data-theme="light"] .hero-overlay .hwr.trend.up{color:#a4f3bb}
+  html[data-theme="light"] .hero-overlay .hwr.trend.down{color:#ffb6a6}
+  @media(max-width:940px){
+    .hero-overlay .hwr.trend{gap:6px;padding:4px 10px 4px 7px}
+    .hwr.trend .tr-svg{width:52px;height:20px}
+  }
+  @media(max-width:420px){
+    .hwr.trend .tr-svg{width:46px;height:18px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .hwr.trend .tr-dot{display:none}
+  }

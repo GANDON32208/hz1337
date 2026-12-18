@@ -1,0 +1,49 @@
+name: Hero trend snapshot
+
+on:
+  schedule:
+    # раз в сутки в 04:23 UTC (07:23 МСК)
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Сколько последних дней запросить у API (7–120, по умолчанию 35)'
+        required: false
+        default: '35'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hero-trend
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Снимок дневной статистики героев
+        env:
+          TREND_DAYS: ${{ github.event.inputs.days || '35' }}
+        run: node scripts/snapshot-trend.js
+
+      - name: Проверки
+        run: node scripts/check.js
+
+      - name: Коммит снимка
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/hero-trend.json
+          if git diff --cached --quiet; then
+            echo "Нет изменений — коммит не нужен"
+          else
+            git commit -m "chore(trend): снимок винрейтов героев $(date -u +%F)"
+            git push
+          fi

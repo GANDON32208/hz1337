@@ -252,6 +252,8 @@ async function init(){
     else strip0.scrollLeft=centerScrollFor(strip0,chip0);
   }
   initUI();
+  // тренд винрейта (дневные снимки в data/hero-trend.json) — грузится параллельно, карточка не ждёт
+  loadHeroTrend();
   // статистика для «меты недели», сортировок и сравнения — грузится в фоне
   loadRankRows().then(()=>{renderMetaWeek();refreshOpenOverlays()}).catch(()=>{});
   await selectHero(first.id,{init:true});
@@ -565,6 +567,7 @@ async function selectHero(id,opts){
   // карточки не прячем при смене героя (иначе всё, что ниже, прыгает): ранги показывают скелетон, способности сразу перерисовываются
   document.getElementById('heroWr').style.display='none';
   document.getElementById('heroPick').style.display='none';
+  renderHeroTrend(id);
   hideTip();
 
   // контрпики — отдельно, они зависят от выбранного ранга
@@ -2166,6 +2169,90 @@ addEventListener('popstate',()=>{
     if(hp.sec&&SEC[hp.sec]){currentSec=hp.sec;scrollToSec(hp.sec,true)}
   }
 });
+
+/* ---------- тренд винрейта героя (дневные снимки в data/hero-trend.json) ---------- */
+const TREND_URL='data/hero-trend.json';
+const TREND_DAYS=30;       // сколько дней показывать на мини-графике
+let trendData=null,trendPromise=null;
+function loadHeroTrend(){
+  if(trendPromise)return trendPromise;
+  trendPromise=fetch(TREND_URL,{cache:'no-cache'}).then(r=>{
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(j=>{
+    if(!j||j.v!==1||!Array.isArray(j.days)||!j.heroes||typeof j.heroes!=='object')throw new Error('плохой формат');
+    trendData=j;
+    if(currentHero)applyHeroTrend(currentHero);
+    return j;
+  }).catch(()=>{trendPromise=null;return null});
+  return trendPromise;
+}
+function trendCompleteDays(days){
+  // сегодняшний (неполный) UTC-день не учитываем: сравниваем только полные сутки
+  const today=new Date().toISOString().slice(0,10);
+  let n=days.length;
+  while(n>0&&days[n-1]>=today)n--;
+  return n;
+}
+function trendFromRow(arr,days){
+  const n=trendCompleteDays(days);
+  if(!Array.isArray(arr)||arr.length<days.length*2||n<14)return null;
+  const W=new Array(n),M=new Array(n);
+  for(let i=0;i<n;i++){W[i]=+arr[i*2]||0;M[i]=+arr[i*2+1]||0;}
+  const sum=(a,i0,i1)=>{let s=0;for(let i=Math.max(0,i0);i<=i1;i++)s+=a[i];return s};
+  const winIn=(i0,i1)=>{const m=sum(M,i0,i1);return m>0?{wr:sum(W,i0,i1)/m*100,m}:null};
+  const cur=winIn(n-7,n-1),prev=winIn(n-14,n-8);
+  if(!cur||!prev)return null;
+  const pts=[];
+  for(let i=Math.max(6,n-TREND_DAYS);i<n;i++){
+    const x=winIn(i-6,i);
+    if(x)pts.push({day:days[i],wr:x.wr});
+  }
+  if(pts.length<5)return null;
+  return {delta:cur.wr-prev.wr,cur:cur.wr,prev:prev.wr,pts,completeDays:n};
+}
+function trendSparkSvg(pts,w,h){
+  const vals=pts.map(p=>p.wr);
+  const mn=Math.min(...vals),mx=Math.max(...vals);
+  const pad=Math.max(0.12,(mx-mn)*0.14);
+  const lo=mn-pad,hi=mx+pad,n=pts.length;
+  const X=i=>2+(w-5)*(i/(n-1));
+  const Y=v=>2.5+(h-5)*(1-(v-lo)/(hi-lo));
+  const line=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.wr).toFixed(1)).join(' ');
+  const area=line+` L${X(n-1).toFixed(1)} ${(h-0.5).toFixed(1)} L${X(0).toFixed(1)} ${(h-0.5).toFixed(1)} Z`;
+  const lx=X(n-1).toFixed(1),ly=Y(pts[n-1].wr).toFixed(1);
+  return `<svg class="tr-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="tr-area" d="${area}"/><path class="tr-line" d="${line}"/><circle class="tr-dot" cx="${lx}" cy="${ly}" r="2.1"/></svg>`;
+}
+function renderHeroTrend(heroId){
+  const el=document.getElementById('heroTrend');
+  if(!el)return;
+  el.style.display='none';
+  el.dataset.hero=String(heroId);
+  if(trendData){applyHeroTrend(heroId);return}
+  if(!trendPromise)loadHeroTrend();
+}
+function applyHeroTrend(heroId){
+  const el=document.getElementById('heroTrend');
+  if(!el||currentHero!==heroId||el.dataset.hero!==String(heroId))return;
+  const arr=trendData&&trendData.heroes?trendData.heroes[heroId]:null;
+  const t=arr?trendFromRow(arr,trendData.days):null;
+  if(!t){el.style.display='none';return}
+  const d=t.delta;
+  const up=d>0.05,down=d<-0.05;
+  const cls=up?'up':down?'down':'flat';
+  const arrow=up?'↑':down?'↓':'→';
+  const abs=Math.abs(d).toFixed(1);
+  const signed=up?'+'+abs+' п.п. за неделю':down?'-'+abs+' п.п. за неделю':'0.0 п.п. за неделю';
+  const fmtW=v=>v.toFixed(1)+'%';
+  const title=(up||down)
+    ? `Винрейт за 7 дней: ${fmtW(t.cur)} · неделей ранее: ${fmtW(t.prev)} (${d>0?'+':''}${d.toFixed(1)} п.п.)`
+    : `Винрейт почти не изменился: ${fmtW(t.cur)} за 7 дней против ${fmtW(t.prev)} неделей ранее`;
+  el.className='hwr trend '+cls;
+  el.innerHTML=trendSparkSvg(t.pts,62,22)+`<span class="tr-val">${arrow} ${signed}</span>`;
+  el.title=title+' · по всем рангам · график: скользящий винрейт за 7 дней, последние '+t.pts.length+' дн.';
+  el.setAttribute('aria-label','Тренд винрейта: '+title);
+  el.style.display='inline-flex';
+}
 
 /* ---------- инициализация UI-обвязки (после загрузки героев) ---------- */
 function initUI(){

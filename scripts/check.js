@@ -42,5 +42,26 @@ for (const f of ['index.html', 'styles.css', 'app.js', 'README.md']) {
 }
 ok('токенов нет');
 
+// 6. тренд героев: снимок data/hero-trend.json (если есть) — структура и целостность
+const trendPath = path.join(root, 'data', 'hero-trend.json');
+if (fs.existsSync(trendPath)) {
+  try {
+    const t = JSON.parse(fs.readFileSync(trendPath, 'utf8'));
+    const isDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const daysOk = t && t.v === 1 && Array.isArray(t.days) && t.days.length >= 7 && t.days.every(isDay) && t.days.every((d, i) => i === 0 || d > t.days[i - 1]);
+    const ids = t && t.heroes && typeof t.heroes === 'object' ? Object.keys(t.heroes) : [];
+    const heroesOk = ids.length >= 30 && ids.every(id => Array.isArray(t.heroes[id]) && t.heroes[id].length === t.days.length * 2 && t.heroes[id].every(n => typeof n === 'number' && isFinite(n) && n >= 0));
+    // в каждом ряду хотя бы где-то должны быть матчи
+    const filledOk = heroesOk && ids.every(id => t.heroes[id].some((n, i) => i % 2 === 1 && n > 0));
+    if (daysOk && heroesOk && filledOk) ok('data/hero-trend.json — ' + t.days.length + ' дн. (' + t.days[0] + '…' + t.days[t.days.length - 1] + '), ' + ids.length + ' героев');
+    else fail('data/hero-trend.json — битая структура снимка тренда');
+  } catch (e) { fail('data/hero-trend.json — невалидный JSON: ' + e.message); }
+} else {
+  ok('data/hero-trend.json отсутствует (плашка тренда скрыта)');
+}
+// воркфлоу ежедневного снимка на месте
+if (fs.existsSync(path.join(root, '.github', 'workflows', 'hero-trend.yml'))) ok('workflow hero-trend.yml на месте');
+else fail('нет .github/workflows/hero-trend.yml');
+
 if (failed) { console.error('CI: ЕСТЬ ПРОБЛЕМЫ'); process.exit(1); }
 console.log('CI: всё чисто');
