@@ -280,7 +280,8 @@
 
   /* панель описания: фиксированная высота (ничего не прыгает), длинный текст листается внутри */
   .desc-box{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px 8px 14px 14px;background:var(--soft);height:200px;overflow:hidden;transition:box-shadow .3s}
-  @media(min-width:901px){.desc-box{position:sticky;top:12px;z-index:5}}
+  /* прилипает под мини-шапкой (53px); на телефоне тоже: тап по предмету меняет описание прямо на виду */
+  .desc-box{position:sticky;top:64px;z-index:5}
   .desc-box.stuck{box-shadow:0 14px 34px -14px rgba(0,0,0,.45)}
   .desc-box .dcontent{display:flex;flex-direction:column;height:100%;opacity:1;transform:none;filter:none;transition:opacity .28s var(--ease-out),transform .28s var(--ease-out),filter .28s var(--ease-out)}
   .desc-box .dcontent.swap{opacity:0;transform:translateY(6px);filter:blur(3px);transition-duration:.14s}
@@ -519,7 +520,16 @@
     .metaweek::-webkit-scrollbar{display:none}
     .mw-label,.mw-chip{flex:0 0 auto}
     .strip-wrap::before,.strip-wrap::after{display:none}
-    .strip-wrap{position:relative;padding:0 0 8px}
+    /* порядок прокачки: сетка вместо потока, подписи не рвутся посреди слова */
+    .skill-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px}
+    .skill{width:auto}
+    .skill img{width:100%;max-width:62px;height:auto;aspect-ratio:1;margin:0 auto}
+    .skill .step{left:calc(50% - 38px)}
+    .skill .cap{font-size:10.5px;height:27px;word-break:normal;overflow-wrap:break-word}
+    .desc-box{height:140px;padding:10px 4px 10px 12px;margin-top:12px}
+    .desc-box img{width:36px;height:36px}
+    .desc-box .txt{margin-top:8px;font-size:13px;line-height:1.5}
+    .strip-wrap{position:relative;top:auto;padding:0 0 8px}
     .strip-arrow.l{top:50%;left:4px;bottom:auto;right:auto;transform:translateY(-50%)}
     .strip-arrow.r{top:50%;left:auto;right:4px;bottom:auto;transform:translateY(-50%)}
     .strip-arrow:hover.l,.strip-arrow:hover.r{transform:translateY(-50%) scale(1.1)}
@@ -579,6 +589,10 @@
     .minihead .n{display:none}
     .minihead img{width:32px;height:32px}
     .faq summary{font-size:13px}
+  }
+  @media(max-width:480px){
+    /* шапка не влезает в 375 px — ссылка на GitHub есть в подвале */
+    .head-actions .repo-link{display:none}
   }
   @media(max-width:420px){
     .wrap{padding:0 14px}
@@ -771,3 +785,8 @@
     .hero-ambient,.hero-card.slide-in .hero-overlay > *,.igroup,.rcb,.rcb-fill,.cbar i,.cchip:not(.skel),.abil,.io-reveal{animation:none!important;transition:none!important}
     .io-reveal{opacity:1;transform:none}
   }
+
+  /* ---------- стабильность вёрстки: блоки не схлопываются, пока грузятся данные ---------- */
+  .bswitch{min-height:44px}
+  .hero-overlay .hwr-row{min-height:34px}
+  .hero-sub{min-height:20px}

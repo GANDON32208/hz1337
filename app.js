@@ -562,8 +562,7 @@ async function selectHero(id,opts){
   document.getElementById('dSub').innerHTML='';
   document.getElementById('dTxt').textContent='Здесь появится описание предмета из игры.';
   txtFades();
-  document.getElementById('abilCard').style.display='none';
-  document.getElementById('rankCard').style.display='none';
+  // карточки не прячем при смене героя (иначе всё, что ниже, прыгает): ранги показывают скелетон, способности сразу перерисовываются
   document.getElementById('heroWr').style.display='none';
   document.getElementById('heroPick').style.display='none';
   hideTip();
@@ -975,11 +974,11 @@ function showItem(it){
 }
 document.getElementById('dTxt').addEventListener('scroll',txtFades,{passive:true});
 
-/* на ПК панель описания прилипает к верху экрана — тень, когда она «висит» над списком */
+/* панель описания прилипает под мини-шапкой — тень, когда она «висит» над списком */
 addEventListener('scroll',()=>{
   lastScrollT=performance.now();
   const box=document.getElementById('descBox');
-  box.classList.toggle('stuck',innerWidth>900&&box.getBoundingClientRect().top<=12.5);
+  box.classList.toggle('stuck',box.getBoundingClientRect().top<=parseFloat(getComputedStyle(box).top)+0.5);
 },{passive:true});
 addEventListener('resize',()=>{
   moveThumb(activeBuildBtn(),true);bScroller.fades();
