@@ -772,7 +772,7 @@ function renderBuild(data){
   // раскачка скиллов из этого билда (перекрывает статистическую): шаги на ромбах + «Рекомендуется»
   const cc=b.details&&b.details.ability_order&&b.details.ability_order.currency_changes;
   if(Array.isArray(cc)&&cc.length){
-    applyAbilityOrder('build',cc,b.hero_id,'раскачка из билда · '+cc.length+' шагов');
+    applyAbilityOrder('build',cc,b.hero_id,'');
   }
 
   const list=document.getElementById('itemList');
@@ -1032,25 +1032,33 @@ function applyAbilityOrder(kind,list,heroId,metaText){
   const sigs=[...document.querySelectorAll('#abilGrid .ab-col')].map(c=>+c.dataset.id);
   const map={},upCount={},seq=[];
   let rec=null;
-  steps.forEach((s,i)=>{
+  // в билдах встречаются дубли шагов, повторные «открытия» и чужие способности — берём только валидную раскачку этого героя
+  steps.forEach(s=>{
     if(!sigs.includes(s.id))return;
-    const ab=ABILITIES[s.id],n=i+1;
+    const ab=ABILITIES[s.id];
     const e=map[s.id]||(map[s.id]={});
     if(s.unlock){
-      if(e.unlock==null)e.unlock=n;
+      if(e.unlock!=null)return; // способность уже открыта выше — повтор игнорируем
+      const n=seq.length+1;
+      e.unlock=n;
       if(ab)seq.push({id:s.id,unlock:true,name:ab.name,icon:ab.img,step:n});
       return;
     }
-    upCount[s.id]=(upCount[s.id]||0)+1;
-    const tier=Math.min(3,upCount[s.id]);
+    const done=upCount[s.id]||0;
+    if(done>=3)return; // все 3 улучшения способности уже учтены
+    upCount[s.id]=done+1;
+    const tier=done+1;
+    const n=seq.length+1;
     if(e['t'+tier]==null)e['t'+tier]=n;
     if(tier===3&&rec==null)rec=s.id; // первая способность, доведённая до максимума
     if(ab)seq.push({id:s.id,unlock:false,tier,name:ab.name,icon:ab.img,step:n});
   });
+  if(!seq.length)return;
   if(rec==null){
     let best=-1;
     for(const id of sigs){const c=upCount[id]||0;if(c>best){best=c;rec=id}}
   }
+  if(kind==='build')metaText='раскачка из билда · '+seq.length+' шагов';
   abilView.map=map;abilView.rec=rec;abilView.source=kind;abilView.meta=metaText||'';abilView.steps=seq;abilView.stepIdx=0;
   document.querySelectorAll('#abilGrid .ab-col').forEach(col=>{
     const id=+col.dataset.id;
