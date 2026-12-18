@@ -515,14 +515,17 @@ async function selectHero(id,opts){
   // слайд-анимация слоёв карточки при смене героя
   const hc=document.getElementById('heroCard');
   hc.classList.remove('slide-in');void hc.offsetWidth;hc.classList.add('slide-in');
-  // подпись под именем: русское имя · слоган · роль и сложность
+  // подпись под именем: русское имя · слоган; роль и сложность — в теге сверху
   const dots=h.cx?'●'.repeat(Math.min(4,h.cx))+'○'.repeat(Math.max(0,4-h.cx)):'';
-  const cxTxt=[h.typeRu,dots].filter(Boolean).join(' · ');
   const subParts=[];
   if(h.ru)subParts.push('<b>'+escapeHtml(h.ru)+'</b>');
   if(h.role)subParts.push(escapeHtml(h.role));
-  if(cxTxt)subParts.push('<span class="cx" title="'+escapeHtml((h.typeRu||'')+(dots?' · сложность '+h.cx+' из 4':''))+'">'+escapeHtml(cxTxt)+'</span>');
   document.getElementById('heroSub').innerHTML=subParts.join('<span class="hsep">·</span>');
+  const htag=document.getElementById('heroTag');
+  if(h.typeRu||dots){
+    htag.innerHTML=(h.typeRu?'<span class="ht-type">'+escapeHtml(h.typeRu)+'</span>':'')+(dots?'<span class="ht-dots" title="Сложность '+h.cx+' из 4" aria-label="Сложность '+h.cx+' из 4">'+dots+'</span>':'');
+    htag.hidden=false;
+  }else htag.hidden=true;
   // мини-шапка
   document.getElementById('mhImg').src=h.small||'';
   document.getElementById('mhName').textContent=h.name;
@@ -537,7 +540,7 @@ async function selectHero(id,opts){
   itemList.innerHTML='<div class="skel skel-row"></div>'.repeat(6);
   listLoading.style.display='none';
   const rankRow0=document.getElementById('rankRow');
-  if(rankRow0)rankRow0.innerHTML='<span class="skel skel-chip"></span>'.repeat(6);
+  if(rankRow0)rankRow0.innerHTML='<span class="skel rcb-skel"></span>'.repeat(8);
   document.getElementById('rankMeta').textContent='';
   document.getElementById('buildName').textContent='Билд';
   document.getElementById('buildMeta').textContent='';
@@ -595,6 +598,20 @@ async function selectHero(id,opts){
 function catDisplayName(n){
   let s=String(n).replace(/^#Citadel_HeroBuilds_/i,'');
   return s.replace(/([a-z\d])([A-Z])/g,'$1 $2');
+}
+/* стадии игры в билде: ранняя / средняя / поздняя + авторские категории */
+const STAGE_INFO={
+  early:{ru:'Ранняя игра',short:'Ранняя',en:'Early Game',num:'1'},
+  mid:{ru:'Средняя игра',short:'Средняя',en:'Mid Game',num:'2'},
+  late:{ru:'Поздняя игра',short:'Поздняя',en:'Late Game',num:'3'},
+  custom:{ru:'',short:'',en:'',num:'✦'}
+};
+function stageOfCategory(name){
+  const s=catDisplayName(name).toLowerCase();
+  if(/early/.test(s))return 'early';
+  if(/mid/.test(s))return 'mid';
+  if(/late/.test(s))return 'late';
+  return 'custom';
 }
 
 /* ---------- популярные билды (Европа: топ-игроки) ---------- */
@@ -771,17 +788,27 @@ function renderBuild(data){
   const cats=ovOrder
     ? ovOrder.categories.map(c=>({name:c.name,mods:c.items.map(n2=>{const o=ITEM_BY_NAME[n2];return o?{ability_id:o.id}:null}).filter(Boolean)}))
     : (b.details&&b.details.mod_categories||[]);
-  let n=0; // номер строки для анимации «лесенкой»
-  const stag=el=>el.style.setProperty('--i',Math.min(n++,16));
+  let n=0; // номер предмета для каскадной анимации
+  const stag=el=>el.style.setProperty('--i',Math.min(n++,28));
+  const stageCounts={early:0,mid:0,late:0};
+  let groupIdx=0;
   for(const c of cats){
     const ids=(c.mods||[]).map(m=>m.ability_id);
     const resolved=ids.map(id=>ITEMS[id]).filter(Boolean);
     if(!resolved.length)continue;
-    resolved.forEach(it=>{names.push(it.name);costSum+=(it.cost||0)});
+    const stage=stageOfCategory(c.name);
+    const orig=catDisplayName(c.name);
+    let grpCost=0;
+    resolved.forEach(it=>{names.push(it.name);costSum+=(it.cost||0);grpCost+=(it.cost||0)});
+    if(stageCounts[stage]!=null)stageCounts[stage]+=resolved.length;
+    const info=STAGE_INFO[stage];
     const g=document.createElement('div');
-    g.className='igroup';
-    g.innerHTML=`<div class="cat">${escapeHtml(catDisplayName(c.name))}</div>`;
-    stag(g.firstChild);
+    g.className='igroup stage-'+stage;
+    g.dataset.stage=stage;
+    g.style.setProperty('--gi',groupIdx++);
+    const headTitle=stage==='custom'?orig:info.ru;
+    const headSub=stage==='custom'?'авторская категория':info.en;
+    g.innerHTML=`<div class="cat"><span class="stage-ico" aria-hidden="true">${info.num}</span><span class="cat-txt"><b class="stage-name" title="${escapeHtml(orig)}">${escapeHtml(headTitle)}</b><small class="cat-orig">${escapeHtml(headSub)}</small></span>${grpCost?`<span class="cat-sum" title="Сумма предметов категории">$${grpCost.toLocaleString('ru-RU')}</span>`:''}</div>`;
     for(const it of resolved){
       const row=document.createElement('div');
       row.className='item';
@@ -799,6 +826,19 @@ function renderBuild(data){
       g.appendChild(row);
     }
     list.appendChild(g);
+  }
+  // наглядная шкала стадий игры: ранняя → средняя → поздняя
+  const stagesPresent=['early','mid','late'].filter(s=>stageCounts[s]>0);
+  if(stagesPresent.length){
+    const rail=document.createElement('div');
+    rail.className='stage-rail';
+    rail.setAttribute('aria-label','Стадии игры в билде');
+    rail.innerHTML=['early','mid','late'].map(s=>{
+      const info=STAGE_INFO[s];
+      const on=stageCounts[s]>0;
+      return `<div class="sr-seg ${s}${on?' on':''}"><span class="sr-num">${info.num}</span><span class="sr-txt"><b>${info.short}</b><small>${on?stageCounts[s]+' предм.':'нет в билде'}</small></span></div>`;
+    }).join('<i class="sr-line" aria-hidden="true"></i>');
+    list.insertBefore(rail,list.firstChild);
   }
   const copyBtn=document.getElementById('copyBtn');
   delete copyBtn.dataset.orig;
@@ -1160,6 +1200,7 @@ function onRankPick(tier,fromSelect){
 }
 function animatePill(el,label,val,suffix,cls){
   el.className='hwr '+cls;
+  el.style.setProperty('--ring',val);
   if(REDUCED_MOTION){el.textContent=label+val+suffix;return}
   const from=Math.max(0,val-16),t0=performance.now(),dur=CFG.WR_ANIM_MS;
   (function tick(now){
@@ -1185,7 +1226,7 @@ function applyRankSelection(){
   const heroId=currentHero;
   const sel=document.getElementById('rankFilter');
   if(sel)sel.value=selectedRankTier==null?'':String(selectedRankTier);
-  document.querySelectorAll('#rankRow .rchip').forEach(c=>{
+  document.querySelectorAll('#rankRow .rcb').forEach(c=>{
     const on=selectedRankTier!=null&&+c.dataset.tier===selectedRankTier;
     c.classList.toggle('sel',on);
     c.setAttribute('aria-pressed',on?'true':'false');
@@ -1236,48 +1277,71 @@ function applyRankSelection(){
   if(mh){mh.textContent='WR '+wr+'%';mh.className='hwr '+(wr>50?'good':(wr<50?'bad':'mid'));mh.style.display='inline-block'}
   if(meta)meta.textContent=rn+' · '+fmtMatches(rr.s.matches)+' матчей';
 }
-/* отрисовка чипов рангов + загрузка данных */
+/* отрисовка графика винрейта по рангам + загрузка данных */
 function renderHeroRanks(heroId){
   loadRankRows().then(data=>{
     if(currentHero!==heroId)return;
     const row=document.getElementById('rankRow');
     const card=document.getElementById('rankCard');
     row.innerHTML='';
-    let any=false,idx=0;
+    // собираем ряды героя по рангам
+    const items=[];
     for(const {rk,rows} of data){
       const s=(rows||[]).find(x=>x.hero_id===heroId);
       if(!s||!s.matches)continue;
-      any=true;
-      const wr=Math.round(100*s.wins/s.matches);
+      items.push({rk,s,wr:s.wins/s.matches*100});
+    }
+    if(!items.length){
+      card.style.display='none';
+      applyRankSelection();
+      return;
+    }
+    // шкала графика адаптивная, но всегда включает отметку 50%
+    const mn=Math.min(...items.map(x=>x.wr)),mx=Math.max(...items.map(x=>x.wr));
+    const lo=Math.min(46,Math.floor(mn-2)),hi=Math.max(56,Math.ceil(mx+1));
+    row.style.setProperty('--p50',((50-lo)/(hi-lo)*100).toFixed(2));
+    let idx=0;
+    for(const it of items){
+      const {rk,s}=it;
+      const wr=Math.round(it.wr);
       const cls=wr>50?'good':(wr<50?'bad':'mid');
       const im=rk.images||{};
       const img=im.small_webp||im.small||im.large_webp||im.large||im.chalk_webp||im.chalk;
+      const pct=Math.max(4,Math.min(100,(it.wr-lo)/(hi-lo)*100));
       const el=document.createElement('button');
       el.type='button';
-      el.className='rchip';
+      el.className='rcb';
       el.dataset.tier=rk.tier;
       el.setAttribute('aria-pressed',selectedRankTier===rk.tier?'true':'false');
       el.setAttribute('aria-label',`${rk.name}: винрейт ${wr}%, ${s.matches} матчей. Нажмите, чтобы отфильтровать`);
-      el.title=rk.name+': '+s.matches.toLocaleString('ru-RU')+' матчей · нажми на ранг, чтобы отфильтровать';
-      el.innerHTML=`${img?`<img loading="lazy" src="${img}" alt="">`:''}
-        <div><div class="rn">${escapeHtml(rk.name)}</div><div class="rwr ${cls}"><span class="rv">${wr}</span>% · ${fmtMatches(s.matches)}</div><div class="rbar ${cls}"><i></i></div></div>`;
+      el.title=`${rk.name}: винрейт ${wr}% · ${s.matches.toLocaleString('ru-RU')} матчей · клик — фильтр`;
+      el.innerHTML=`<span class="rcb-val ${cls}"><span class="rv">${wr}</span>%</span>
+        <span class="rcb-track"><i class="rcb-fill ${cls}"></i><span class="rcb-mid"></span></span>
+        ${img?`<img class="rcb-ico" loading="lazy" src="${img}" alt="">`:'<span class="rcb-ico"></span>'}
+        <span class="rcb-name">${escapeHtml(rk.name)}</span>
+        <span class="rcb-m">${fmtMatches(s.matches)}</span>`;
       el.addEventListener('click',()=>onRankPick(rk.tier));
       row.appendChild(el);
-      // бар винрейта: растёт с 50%-отметкой
-      const barEl=el.querySelector('.rbar i');
-      setTimeout(()=>{barEl.style.width=wr+'%'},120+idx*90);
-      // счётчик с каскадной задержкой по рангам
+      // столбец растёт с каскадной задержкой
+      const fill=el.querySelector('.rcb-fill');
+      const delay=90+idx*55;
+      fill.style.height='0%';
+      setTimeout(()=>{fill.style.height=pct.toFixed(1)+'%'},delay);
+      // счётчик винрейта накручивается
       const rvEl=el.querySelector('.rv');
-      const from=Math.max(0,wr-14),t0=performance.now()+idx*CFG.RANK_STAGGER_MS,dur=CFG.RANK_ANIM_MS;
-      (function tick(now){
-        const p=Math.min(1,Math.max(0,(now-t0)/dur)),e=1-Math.pow(1-p,3);
-        rvEl.textContent=Math.round(from+(wr-from)*e);
-        if(p<1)requestAnimationFrame(tick);
-      })(performance.now());
+      if(!REDUCED_MOTION){
+        const from=Math.max(0,wr-8),t0=performance.now()+140+idx*70,dur=950;
+        (function tick(now){
+          const p=Math.min(1,Math.max(0,(now-t0)/dur)),e=1-Math.pow(1-p,3);
+          rvEl.textContent=Math.round(from+(wr-from)*e);
+          if(p<1)requestAnimationFrame(tick);
+        })(performance.now());
+      }
       idx++;
     }
-    card.style.display=any?'block':'none';
-    if(any)reveal(card,60);
+    card.style.display='block';
+    row.setAttribute('aria-label','График винрейта по рангам: '+items.map(it=>it.rk.name+' '+Math.round(it.wr)+'%').join(', '));
+    reveal(card,60);
     applyRankSelection();
     if(document.getElementById('metaWeek').hidden)renderMetaWeek();
     refreshOpenOverlays();
@@ -1288,7 +1352,7 @@ function renderHeroRanks(heroId){
     card.style.display='block';
     row.innerHTML='<span class="err">Не удалось загрузить статистику по рангам.</span> <button class="cta ghost retry-btn" id="retryRanks" type="button">Повторить</button>';
     const rb=document.getElementById('retryRanks');
-    if(rb)rb.onclick=()=>{rankRowsCache.promise=null;rankRowsCache.rows=null;rankRowsCache.byHero=null;document.getElementById('rankRow').innerHTML='<span class="skel skel-chip"></span>'.repeat(6);renderHeroRanks(heroId)};
+    if(rb)rb.onclick=()=>{rankRowsCache.promise=null;rankRowsCache.rows=null;rankRowsCache.byHero=null;document.getElementById('rankRow').innerHTML='<span class="skel rcb-skel"></span>'.repeat(8);renderHeroRanks(heroId)};
   });
 }
 /* «мета недели»: топ героев по винрейту среди всех рангов */
@@ -1302,7 +1366,7 @@ function renderMetaWeek(){
   const arr=all.filter(x=>x.m>=minM).sort((a,b)=>b.wr-a.wr).slice(0,3);
   if(!arr.length)return;
   box.innerHTML='<span class="mw-label">🔥 Мета недели</span>'+arr.map(x=>
-    `<button class="mw-chip" type="button" data-id="${x.h.id}" title="${escapeHtml(x.h.name)}: винрейт ${(x.wr*100).toFixed(1)}% · ${fmtMatches(x.m)} матчей. Нажми, чтобы открыть"><img loading="lazy" src="${x.h.small||''}" alt=""><span>${escapeHtml(x.h.name)}</span><b>${(x.wr*100).toFixed(1)}%</b></button>`
+    `<button class="mw-chip" type="button" data-id="${x.h.id}" style="--chip-accent:${x.h.accent||'#e8400d'}" title="${escapeHtml(x.h.name)}: винрейт ${(x.wr*100).toFixed(1)}% · ${fmtMatches(x.m)} матчей. Нажми, чтобы открыть"><img loading="lazy" src="${x.h.small||''}" alt=""><span>${escapeHtml(x.h.name)}</span><b>${(x.wr*100).toFixed(1)}%</b></button>`
   ).join('');
   box.hidden=false;
   box.querySelectorAll('.mw-chip').forEach(b=>b.onclick=()=>selectHero(+b.dataset.id,{scroll:true}));
@@ -1316,7 +1380,7 @@ function renderAbilities(heroId){
   const h=HEROES.find(x=>x.id===heroId);
   grid.innerHTML='';
   const sigs=(h&&h.sigs)||[];
-  let any=false;
+  let any=false,aidx=0;
   sigs.forEach(cls=>{
     const aid=ABILITY_BY_CLASS[cls];
     const ab=aid?ABILITIES[aid]:null;
@@ -1335,6 +1399,7 @@ function renderAbilities(heroId){
     }).join('');
     const el=document.createElement('div');
     el.className='abil';
+    el.style.setProperty('--ai',aidx++);
     el.innerHTML='<div class="ahead"><img loading="lazy" src="'+ab.img+'" alt="">'+
       '<div><div class="an">'+escapeHtml(ab.name)+'</div><div class="as">'+(st.join(' · ')||'пассивная способность')+'</div></div></div>'+
       (ab.desc?'<div class="ad">'+escapeHtml(ab.desc)+'</div>':'')+
@@ -1349,12 +1414,15 @@ function renderAbilities(heroId){
 function counterChip(x,cls){
   const h=HEROES.find(h=>h.id===x.id);
   if(!h)return null;
+  const wr=Math.round(x.wr*100);
+  const mm=x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m;
   const el=document.createElement('div');
   el.className='cchip '+cls;
-  el.title='Открыть билд: '+h.name;
-  el.innerHTML=`<img loading="lazy" src="${h.img||h.small}" alt=""><div><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${Math.round(x.wr*100)}% · ${x.m>=1000?((x.m/1000).toFixed(1)+'k'):x.m} матчей</div></div>`;
+  if(h.accent)el.style.setProperty('--chip-accent',h.accent);
+  el.title=h.name+': винрейт '+wr+'% · '+x.m.toLocaleString('ru-RU')+' матчей — открыть билд';
+  el.innerHTML=`<img loading="lazy" src="${h.img||h.small}" alt=""><div class="cb"><div class="n">${escapeHtml(h.name)}</div><div class="wr">винрейт ${wr}% · ${mm} матчей</div><div class="cbar"><i style="--w:${Math.max(0,Math.min(100,wr))}%"></i></div></div>`;
   el.tabIndex=0;el.setAttribute('role','button');
-  el.setAttribute('aria-label','Матчап: '+h.name+', '+Math.round(x.wr*100)+'%');
+  el.setAttribute('aria-label','Матчап: '+h.name+', '+wr+'%');
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
   el.onclick=()=>selectHero(x.id,{scroll:true});
   return el;
@@ -1366,8 +1434,8 @@ function renderCounters(data){
   const easyRow=document.getElementById('easyRow');
   hardRow.innerHTML='';easyRow.innerHTML='';
   let any=false;
-  hard.forEach(x=>{const c=counterChip(x,'bad');if(c){hardRow.appendChild(c);any=true}});
-  easy.forEach(x=>{const c=counterChip(x,'good');if(c)easyRow.appendChild(c)});
+  hard.forEach((x,i)=>{const c=counterChip(x,'bad');if(c){c.style.setProperty('--ci',i);hardRow.appendChild(c);any=true}});
+  easy.forEach((x,i)=>{const c=counterChip(x,'good');if(c){c.style.setProperty('--ci',i);easyRow.appendChild(c)}});
   document.getElementById('counterMeta').textContent=(data.label||'')+' · клик откроет героя';
   card.style.display=any?'block':'none';
   if(any)reveal(card,0);
@@ -1864,6 +1932,15 @@ function initUI(){
   // нижняя панель на мобильных: те же действия, что и кнопки в билде
   document.getElementById('mbarItems').onclick=()=>{const b=document.getElementById('copyBtn');if(b)b.click()};
   document.getElementById('mbarId').onclick=()=>{const b=document.getElementById('copyIdBtn');if(b)b.click()};
+  // плавное появление блоков при прокрутке (FAQ и футер)
+  if(!REDUCED_MOTION&&'IntersectionObserver' in window){
+    const els=[...document.querySelectorAll('#faq .sec-title, #faq details, footer > div')];
+    els.forEach((el,i)=>{el.classList.add('io-reveal');el.style.setProperty('--io-i',i%4)});
+    const io=new IntersectionObserver(es=>{
+      es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('io-in');io.unobserve(e.target)}});
+    },{threshold:.08,rootMargin:'0px 0px -5% 0px'});
+    els.forEach(el=>io.observe(el));
+  }
 }
 
 /* ошибка загрузки */

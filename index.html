@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <div class="page-bg" id="pageBg"><img id="pageBgImg" alt=""></div>
@@ -70,8 +70,10 @@
       <div class="hero-card frame-corners" id="heroCard">
         <img class="cardbg" id="heroCardBg" alt="">
         <img class="main" id="heroImg" alt="">
+        <div class="hero-ambient" aria-hidden="true"></div>
         <img class="figure" id="heroFigure" alt="">
         <div class="hero-grain" aria-hidden="true"></div>
+        <div class="hero-tag" id="heroTag" hidden></div>
         <button class="hero-share" id="heroShareBtn" type="button" title="Скопировать ссылку на героя" aria-label="Скопировать ссылку на героя">🔗</button>
         <div class="hero-overlay">
           <img class="nameimg" id="heroNameImg" alt="" style="display:none" onerror="this.style.display='none';document.getElementById('heroName').style.display='block'">
@@ -92,8 +94,8 @@
             <select class="rank-select" id="rankFilter" aria-label="Фильтр по рангу"><option value="">Все ранги</option></select>
           </span>
         </div>
-        <div class="crow" id="rankRow"><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span><span class="skel skel-chip"></span></div>
-        <div class="rank-hint">Ранги: Initiate → Eternus · клик по рангу выбирает фильтр</div>
+        <div class="rank-chart" id="rankRow"><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span><span class="skel rcb-skel"></span></div>
+        <div class="rank-hint">Высота столбца — винрейт по рангу, линия — 50% · клик по столбцу выбирает фильтр</div>
       </div>
 
       <div class="skills" id="orderCard" data-sec="order">
@@ -217,6 +219,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=8" defer></script>
+<script src="app.js?v=9" defer></script>
 </body>
 </html>
