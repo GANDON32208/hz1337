@@ -1727,7 +1727,7 @@ function popGrade(g,wpa){
   if(IM_GRADES[g])return IM_GRADES[g];
   return wpa>0.35?IM_GRADES.better:wpa<-0.35?IM_GRADES.worse:IM_GRADES.unclear;
 }
-function fmtWpa(v){return (v>0?'+':'')+v.toFixed(2)+' п.п.'}
+function fmtWpa(v){return (v>0?'+':'')+v.toFixed(2)+' пункта'}
 function fmtBuyTime(sec){
   const m=Math.floor(sec/60),s=sec%60;
   return m+':'+String(s).padStart(2,'0');
@@ -1802,7 +1802,7 @@ function syncImMode(){
   const note=document.getElementById('imNote');
   if(note&&popData){
     const n=imRows().length;
-    note.textContent=n+' '+popPlural(n)+' · WPA — вклад в вероятность победы, п.п. · '+(isTime?'данные за 30 дней':'души — средний нетворс при покупке · данные за 30 дней');
+    note.textContent=n+' '+popPlural(n)+' · WPA — вклад в победу, процентные пункты · '+(isTime?'данные за 30 дней':'души — средний нетворс при покупке · данные за 30 дней');
   }
 }
 async function renderPopItems(force){
@@ -1968,7 +1968,7 @@ function drawPopChart(rows){
     g+=`<text x="${L-9}" y="${(sy(v)+4).toFixed(1)}" text-anchor="end" class="im-tick im-tick-y">${yFmt(v)}</text>`;
   }
   const cy=T+plotH/2;
-  g+=`<text x="15" y="${cy}" transform="rotate(-90 15 ${cy})" text-anchor="middle" class="im-axis-title">Вклад в вероятность победы (п.п.)</text>`;
+  g+=`<text x="15" y="${cy}" transform="rotate(-90 15 ${cy})" text-anchor="middle" class="im-axis-title">Вклад в победу (процентные пункты)</text>`;
   g+=`<text x="${L+plotW/2}" y="${h-10}" text-anchor="middle" class="im-axis-title">${xTitle}</text>`;
   chart.innerHTML='';
   chart.insertAdjacentHTML('beforeend',`<div class="im-plot-bg" style="left:${L}px;top:${T}px;width:${plotW}px;height:${plotH}px"></div><svg class="im-grid" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${g}</svg>`);
@@ -2020,7 +2020,7 @@ function showImTip(id){
   tip.innerHTML=`<div class="im-tip-head"><span class="im-tip-ico ${gr.cls}"><img src="${escapeHtml(it.img||'')}" alt=""></span><div class="im-tip-name"><b>${escapeHtml(it.name)}</b><small>${escapeHtml(meta)}</small></div></div>
   <div class="im-tip-grid">
     <div class="im-tip-main"><span>Вклад в победу (WPA)</span><b class="im-tip-wpa ${gr.cls}">${fmtWpa(r.wpa)}</b></div>
-    ${hasCI?`<div><span>Доверительный интервал</span><b>${r.wlow.toFixed(2)}…${r.whigh.toFixed(2)} <small>п.п.</small></b></div>`:''}
+    ${hasCI?`<div><span>Доверительный интервал</span><b>${r.wlow.toFixed(2)}…${r.whigh.toFixed(2)} <small>пункта</small></b></div>`:''}
     ${wr!=null?`<div><span>Винрейт предмета</span><b>${wr.toFixed(1)}%</b></div>`:''}
     <div><span>Среднее время покупки</span><b>${fmtBuyTime(r.buy)} <small>· ${(r.buy/60).toFixed(1)} мин</small></b></div>
     <div><span>Покупок</span><b>${fmtMatches(r.p)}</b></div>
@@ -2242,10 +2242,10 @@ function applyHeroTrend(heroId){
   const cls=up?'up':down?'down':'flat';
   const arrow=up?'↑':down?'↓':'→';
   const abs=Math.abs(d).toFixed(1);
-  const signed=up?'+'+abs+' п.п. за неделю':down?'-'+abs+' п.п. за неделю':'0.0 п.п. за неделю';
+  const signed=up?'+'+abs+' пункта за неделю':down?'-'+abs+' пункта за неделю':'0.0 пункта за неделю';
   const fmtW=v=>v.toFixed(1)+'%';
   const title=(up||down)
-    ? `Винрейт за 7 дней: ${fmtW(t.cur)} · неделей ранее: ${fmtW(t.prev)} (${d>0?'+':''}${d.toFixed(1)} п.п.)`
+    ? `Винрейт за 7 дней: ${fmtW(t.cur)} · неделей ранее: ${fmtW(t.prev)} (${d>0?'+':''}${d.toFixed(1)} пункта)`
     : `Винрейт почти не изменился: ${fmtW(t.cur)} за 7 дней против ${fmtW(t.prev)} неделей ранее`;
   el.className='hwr trend '+cls;
   el.innerHTML=trendSparkSvg(t.pts,62,22)+`<span class="tr-val">${arrow} ${signed}</span>`;
