@@ -41,9 +41,9 @@
         <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9.5" y="1.5" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="1.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2" fill="currentColor"/></svg>
         <span class="lbl">Все герои</span>
       </button>
-      <button class="gh icon-btn" id="compareBtn" type="button" title="Сравнить героев" aria-label="Сравнить героев">
-        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h10M9.5 2.5L12 5 9.5 7.5M14 11H4M6.5 8.5L4 11l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span class="lbl">Сравнить</span>
+      <button class="gh icon-btn" id="itemsBtn" type="button" title="Популярные предметы" aria-label="Популярные предметы">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.2" cy="11.2" r="1.7" fill="currentColor"/><circle cx="6.8" cy="7.4" r="1.7" fill="currentColor"/><circle cx="9.4" cy="10" r="1.7" fill="currentColor"/><circle cx="12.6" cy="4.4" r="1.7" fill="currentColor"/><path d="M1.5 14.5h13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span class="lbl">Популярные предметы</span>
       </button>
       <button class="gh theme-btn" id="themeBtn" aria-label="Переключить тему">🌙</button>
       <a class="gh repo-link" href="https://github.com/GANDON32208/hz1337" target="_blank" rel="noopener" aria-label="GitHub репозиторий">GitHub</a>
@@ -196,19 +196,38 @@
   </div>
 </div>
 
-<!-- Сравнение двух героев -->
-<div class="modal" id="compareModal" hidden>
-  <div class="modal-card cmp-card" role="dialog" aria-modal="true" aria-labelledby="cmpTitle" id="cmpCard">
-    <div class="modal-head">
-      <div class="modal-title" id="cmpTitle">Сравнение героев</div>
-      <button class="modal-x" id="cmpClose" type="button" aria-label="Закрыть">✕</button>
+<!-- Популярные предметы: карта «вклад в победу × время/цена покупки» -->
+<div class="modal im-modal" id="itemsModal" hidden>
+  <div class="modal-card im-card" role="dialog" aria-modal="true" aria-labelledby="imTitle" id="imCard">
+    <div class="modal-head im-head">
+      <div class="im-head-txt">
+        <div class="modal-title" id="imTitle">Популярные предметы</div>
+        <div class="im-sub" id="imSub">Вклад в победу и среднее время покупки</div>
+      </div>
+      <div class="im-tools">
+        <div class="im-toggle" id="imMode" role="group" aria-label="Ось X: время или души">
+          <button type="button" data-mode="time" class="on" aria-pressed="true">Время</button>
+          <button type="button" data-mode="souls" aria-pressed="false">Души</button>
+        </div>
+        <button class="im-icon-btn" id="imFull" type="button" title="Во весь экран" aria-label="Развернуть на весь экран" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="modal-x" id="imClose" type="button" aria-label="Закрыть">✕</button>
+      </div>
     </div>
-    <div class="cmp-pick">
-      <label>Герой A<select id="cmpA" aria-label="Первый герой"></select></label>
-      <button class="cmp-swap" id="cmpSwap" type="button" title="Поменять местами" aria-label="Поменять героев местами">⇄</button>
-      <label>Герой B<select id="cmpB" aria-label="Второй герой"></select></label>
+    <div class="im-chart-wrap" id="imWrap">
+      <div class="im-scroll" id="imScroll">
+        <div class="im-chart" id="imChart" aria-label="График популярных предметов"></div>
+      </div>
     </div>
-    <div class="cmp-body" id="cmpBody"></div>
+    <div class="im-foot" id="imFoot">
+      <div class="im-legend">
+        <span class="im-leg"><i class="strong"></i>сильнее среднего</span>
+        <span class="im-leg"><i class="mid"></i>спорно</span>
+        <span class="im-leg"><i class="weak"></i>слабее среднего</span>
+      </div>
+      <div class="im-note" id="imNote"></div>
+    </div>
   </div>
 </div>
 
