@@ -8,7 +8,7 @@ function fail(msg) { console.error('✗ ' + msg); failed = true; }
 function ok(msg) { console.log('✓ ' + msg); }
 
 // 1. файлы на месте
-for (const f of ['index.html', 'styles.css', 'app.js', 'README.md', 'dagger.png']) {
+for (const f of ['index.html', 'styles.css', 'app.js', 'README.md']) {
   if (fs.existsSync(path.join(root, f))) ok('файл ' + f);
   else fail('нет файла ' + f);
 }
