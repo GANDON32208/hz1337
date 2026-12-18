@@ -1724,7 +1724,7 @@ function popGrade(g,wpa){
   if(IM_GRADES[g])return IM_GRADES[g];
   return wpa>0.35?IM_GRADES.better:wpa<-0.35?IM_GRADES.worse:IM_GRADES.unclear;
 }
-function fmtWpa(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+function fmtWpa(v){return (v>0?'+':'')+v.toFixed(2)+' п.п.'}
 function fmtBuyTime(sec){
   const m=Math.floor(sec/60),s=sec%60;
   return m+':'+String(s).padStart(2,'0');
@@ -1736,7 +1736,7 @@ async function loadPopularItems(force){
   if(popData&&!force)return popData;
   if(popLoading&&!force)return popLoading;
   if(!force){
-    const c=cacheGet('pop_items_v1');
+    const c=cacheGet('pop_items_v2');
     if(c&&Array.isArray(c.rows)&&c.rows.length){popData=c;return c}
   }
   const job=(async()=>{
@@ -1751,11 +1751,12 @@ async function loadPopularItems(force){
       const w=wm.get(s.item_id);
       if(!w||typeof w.wpa!=='number'||!isFinite(w.wpa)||!ITEMS[s.item_id])continue;
       if(!isFinite(s.avg_buy_time_s)||!ITEMS[s.item_id].cost)continue;
-      rows.push({id:s.item_id,wpa:+w.wpa.toFixed(3),buy:Math.round(s.avg_buy_time_s),m:s.matches||0,p:w.purchases||0,g:w.grade||'unclear'});
+      const num=x=>typeof x==='number'&&isFinite(x);
+      rows.push({id:s.item_id,wpa:+w.wpa.toFixed(3),buy:Math.round(s.avg_buy_time_s),m:s.matches||0,wins:num(s.wins)?s.wins:0,p:w.purchases||0,g:w.grade||'unclear',wlow:num(w.wpa_low)?+w.wpa_low.toFixed(3):null,whigh:num(w.wpa_high)?+w.wpa_high.toFixed(3):null});
     }
     if(rows.length<5)throw new Error('Слишком мало предметов для графика');
     const d={rows,ts:Date.now()};
-    cacheSet('pop_items_v1',d);
+    cacheSet('pop_items_v2',d);
     popData=d;return d;
   })();
   popLoading=job;
@@ -1798,7 +1799,7 @@ function syncImMode(){
   const note=document.getElementById('imNote');
   if(note&&popData){
     const n=imRows().length;
-    note.textContent=n+' '+popPlural(n)+' · WPA — вклад в вероятность победы команды · '+(isTime?'данные за 30 дней':'души — средний нетворс при покупке · данные за 30 дней');
+    note.textContent=n+' '+popPlural(n)+' · WPA — вклад в вероятность победы, п.п. · '+(isTime?'данные за 30 дней':'души — средний нетворс при покупке · данные за 30 дней');
   }
 }
 async function renderPopItems(force){
@@ -1942,7 +1943,7 @@ function drawPopChart(rows){
   if(yMax<=0&&mx>0)yMax=yStep;
   const yTicks=[];
   for(let v=yMin;v<=yMax+yStep*0.001;v+=yStep)yTicks.push(+v.toFixed(4));
-  const yFmt=v=>(Math.abs(v)<1e-9?'0':(Number.isInteger(v)?String(v):String(+v.toFixed(1))))+'%';
+  const yFmt=v=>(Math.abs(v)<1e-9?'0':(Number.isInteger(v)?String(v):String(+v.toFixed(1))));
   const sx=v=>L+(v/xMax)*plotW;
   const sy=v=>T+(1-(v-yMin)/(yMax-yMin))*plotH;
   let g='';
@@ -1964,7 +1965,7 @@ function drawPopChart(rows){
     g+=`<text x="${L-9}" y="${(sy(v)+4).toFixed(1)}" text-anchor="end" class="im-tick im-tick-y">${yFmt(v)}</text>`;
   }
   const cy=T+plotH/2;
-  g+=`<text x="15" y="${cy}" transform="rotate(-90 15 ${cy})" text-anchor="middle" class="im-axis-title">Вклад в вероятность победы (%)</text>`;
+  g+=`<text x="15" y="${cy}" transform="rotate(-90 15 ${cy})" text-anchor="middle" class="im-axis-title">Вклад в вероятность победы (п.п.)</text>`;
   g+=`<text x="${L+plotW/2}" y="${h-10}" text-anchor="middle" class="im-axis-title">${xTitle}</text>`;
   chart.innerHTML='';
   chart.insertAdjacentHTML('beforeend',`<div class="im-plot-bg" style="left:${L}px;top:${T}px;width:${plotW}px;height:${plotH}px"></div><svg class="im-grid" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${g}</svg>`);
@@ -2011,14 +2012,18 @@ function showImTip(id){
   if(!p)return;
   const r=p.r,it=ITEMS[id],gr=popGrade(r.g,r.wpa);
   const meta=[it.tier?'Тир '+(IM_TIER[it.tier]||it.tier):'',SLOT_RU[it.slot]||'',it.cost?Number(it.cost).toLocaleString('ru-RU')+' душ':''].filter(Boolean).join(' · ');
+  const hasCI=typeof r.wlow==='number'&&typeof r.whigh==='number';
+  const wr=(r.m&&r.wins>0&&r.wins<=r.m)?(r.wins/r.m*100):null;
   tip.innerHTML=`<div class="im-tip-head"><span class="im-tip-ico ${gr.cls}"><img src="${escapeHtml(it.img||'')}" alt=""></span><div class="im-tip-name"><b>${escapeHtml(it.name)}</b><small>${escapeHtml(meta)}</small></div></div>
   <div class="im-tip-grid">
     <div class="im-tip-main"><span>Вклад в победу (WPA)</span><b class="im-tip-wpa ${gr.cls}">${fmtWpa(r.wpa)}</b></div>
+    ${hasCI?`<div><span>Доверительный интервал</span><b>${r.wlow.toFixed(2)}…${r.whigh.toFixed(2)} <small>п.п.</small></b></div>`:''}
+    ${wr!=null?`<div><span>Винрейт предмета</span><b>${wr.toFixed(1)}%</b></div>`:''}
     <div><span>Среднее время покупки</span><b>${fmtBuyTime(r.buy)} <small>· ${(r.buy/60).toFixed(1)} мин</small></b></div>
     <div><span>Покупок</span><b>${fmtMatches(r.p)}</b></div>
     <div><span>Матчей</span><b>${fmtMatches(r.m)}</b></div>
   </div>
-  <div class="im-tip-grade ${gr.cls}">${gr.label}</div>`;
+  <div class="im-tip-grade ${gr.cls}">${gr.label}${hasCI?' · '+(r.wlow>0||r.whigh<0?'интервал вне нуля':'интервал включает ноль'):''}</div>`;
   tip.hidden=false;
   const tw=tip.offsetWidth||270,th=tip.offsetHeight||150;
   const sc=document.getElementById('imScroll');
