@@ -327,8 +327,11 @@
   .cchip img{width:38px;height:38px;border-radius:9px;background:linear-gradient(180deg,#232c3a,#141a24);object-fit:contain;padding:2px}
   .cchip .n{font-size:12.5px;font-weight:700;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cchip .wr{font-size:11.5px;color:var(--muted)}
-  .cchip.bad .wr{color:var(--accent);font-weight:700}
+  /* small bold winrate labels: 4.5:1 on --soft in both themes */
+  .cchip.bad .wr{color:color-mix(in srgb,var(--accent) 80%,#fff);font-weight:700}
+  html[data-theme="light"] .cchip.bad .wr{color:color-mix(in srgb,var(--accent) 85%,#000)}
   .cchip.good .wr{color:var(--vitality);font-weight:700}
+  html[data-theme="light"] .cchip.good .wr{color:color-mix(in srgb,var(--vitality) 65%,#000)}
 
   /* floating tooltip (skills) */
   .tip{position:fixed;z-index:99;max-width:min(320px,calc(100vw - 16px));background:#0b0e13;border:1px solid #30363d;border-radius:12px;padding:12px 14px;color:#e6edf3;font-size:12.5px;line-height:1.5;pointer-events:none;display:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -368,7 +371,7 @@
   .rank-select:hover{border-color:var(--ink)}
   .rank-hint{margin-top:10px;font-size:11.5px;color:var(--muted)}
   .info{position:relative}
-  .info summary{list-style:none;cursor:pointer;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;user-select:none;transition:border-color .2s,color .2s}
+  .info summary{list-style:none;cursor:pointer;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;user-select:none;transition:border-color .2s,color .2s}
   .info summary::-webkit-details-marker{display:none}
   .info summary:hover,.info[open] summary{color:var(--ink);border-color:var(--ink)}
   .info-pop{position:absolute;right:0;top:30px;z-index:40;width:min(300px,74vw);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.55;color:var(--ink2);text-transform:none;letter-spacing:0;font-weight:500;box-shadow:0 18px 44px -16px rgba(0,0,0,.6);animation:popIn .2s var(--ease-out) both}
@@ -918,6 +921,7 @@
   .ab-rh:hover,.ab-rh:focus-visible,.ab-rh.pin{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 28%,transparent)}
   .ab-row.rec .ab-rh{border-color:#4c8dff;box-shadow:0 0 0 2px rgba(76,141,255,.25)}
   .ab-row.rec .ab-rh:hover,.ab-row.rec .ab-rh.pin,.ab-row.rec .ab-rh:focus-visible{border-color:#6ea3ff}
+  /* shortcut: на телефоне ячейка 16-колоночной сетки ≈17×27 px — меньше 24 px (WCAG 2.2); вернуться к доступности, если понадобится (горизонтальный скролл матрицы или две строки по 8 шагов) */
   .ab-slot{display:flex;min-width:0;height:36px;border-radius:4px;border:1px solid color-mix(in srgb,var(--line) 82%,transparent);background:var(--card)}
   .ab-slot>.ab-up,.ab-slot>.ab-unlock{flex:1 1 auto;min-width:0;width:100%;height:100%;padding:0;border:none;border-radius:4px;background:transparent;color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;transition:background .18s,box-shadow .18s;-webkit-tap-highlight-color:transparent}
   .ab-dia{display:flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:3px;transform:rotate(45deg);flex:0 0 auto;transition:box-shadow .18s,filter .18s}
