@@ -1023,3 +1023,91 @@
   @media(prefers-reduced-motion:reduce){
     .ab-nav-btn,.ab-seg{transition:none!important}
   }
+
+/* ===================== v13: визуальная полировка — типографика, стадии, графика, пустые состояния ===================== */
+
+/* ---------- 1. типографика: заголовки разделов с акцентной меткой и читаемой иерархией ---------- */
+.sec-title{justify-content:flex-start;align-items:center;gap:9px;color:var(--ink);font-size:13.5px;letter-spacing:.11em;font-weight:700}
+.sec-title::before{content:'';flex:0 0 auto;width:3px;height:13px;border-radius:2px;
+  background:linear-gradient(180deg,var(--hero-accent,var(--accent)),color-mix(in srgb,var(--hero-accent,var(--accent)) 50%,#000));
+  box-shadow:0 0 10px -2px var(--hero-accent,var(--accent))}
+.sec-title small{margin-left:auto;color:var(--muted);font-size:11.5px;font-weight:500;letter-spacing:.01em;line-height:1.35}
+.sec-title .sec-h{display:inline-flex;align-items:baseline;gap:7px;flex-wrap:wrap;min-width:0}
+.sec-title .sec-h small{margin-left:0}
+.sec-title .sec-tools{margin-left:auto}
+.build-head .name{font-family:var(--font-head);font-weight:600;font-size:17px;letter-spacing:.015em;line-height:1.28}
+.build-head .meta{line-height:1.5}
+@media(min-width:941px){.desc-box{height:184px}}
+
+/* ---------- 2. карточки героев и лента: крупнее арты, спокойнее стрелки прокрутки ---------- */
+.hero-chip .chipimg{height:108px}
+.hero-chip .n{font-size:13px;margin-top:7px}
+.ah-item .chipimg{height:102px}
+.strip-arrow{background:color-mix(in srgb,var(--card) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);border:1px solid var(--line);box-shadow:0 12px 26px -12px rgba(0,0,0,.55)}
+.strip-arrow:hover{background:var(--accent);color:#fff;border-color:transparent}
+.hero-card.is-loading{border-color:var(--line);box-shadow:none;
+  background:linear-gradient(110deg,var(--soft) 32%,var(--hover) 50%,var(--soft) 68%);background-size:220% 100%;animation:shimmer 1.5s linear infinite}
+.hero-card.is-loading .hero-overlay{background:none}
+
+/* ---------- 3. стадии билда: цветной рельс, подсветка активной стадии, цветной корешок группы ---------- */
+.stage-rail{background:linear-gradient(180deg,var(--soft),var(--card));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.sr-seg{border-radius:10px;padding:4px 5px;transition:opacity .3s,filter .3s,background .3s,box-shadow .3s}
+.sr-seg.on{background:color-mix(in srgb,var(--stage,var(--muted)) 11%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--stage,var(--muted)) 24%,transparent) inset}
+.sr-num{box-shadow:0 0 0 3px color-mix(in srgb,var(--stage,var(--muted)) 18%,transparent),0 4px 10px -4px var(--stage,transparent)}
+.igroup{border-left:3px solid color-mix(in srgb,var(--stage,var(--line)) 70%,transparent)}
+.stage-ico{box-shadow:0 0 0 3px color-mix(in srgb,var(--stage,var(--muted)) 18%,transparent),0 4px 12px -6px var(--stage,transparent)}
+.stage-name{font-size:13.5px}
+
+/* ---------- 4. предметы: живая подсветка при наведении ---------- */
+.item{will-change:transform}
+.item img{transition:transform .25s var(--ease-out),box-shadow .25s}
+.item .bar{transition:transform .22s var(--ease-out),filter .22s}
+.item:hover{box-shadow:0 12px 26px -16px rgba(0,0,0,.7)}
+.item:hover img{transform:scale(1.08) rotate(-2deg);box-shadow:0 8px 18px -8px rgba(0,0,0,.85)}
+.item:hover .bar{transform:scaleY(1.16);filter:brightness(1.2) saturate(1.15)}
+
+/* ---------- 5. графика: градиентные столбцы винрейта со свечением, бары контрпиков ---------- */
+.rcb-track{background:linear-gradient(180deg,var(--soft),var(--hover));box-shadow:inset 0 0 0 1px var(--line),inset 0 10px 16px -12px rgba(0,0,0,.35)}
+.rcb-fill{background:linear-gradient(180deg,color-mix(in srgb,var(--fill,var(--muted)) 62%,#fff),var(--fill,var(--muted)));
+  box-shadow:0 0 14px -3px color-mix(in srgb,var(--fill,var(--muted)) 75%,transparent);transition:height .9s var(--ease-out),filter .2s}
+.rcb:hover .rcb-fill,.rcb.sel .rcb-fill{filter:brightness(1.08) saturate(1.08)}
+.rcb-val{font-size:14px}
+.cchip .cbar i{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 55%,transparent),var(--accent))}
+.cchip.good .cbar i{background:linear-gradient(90deg,color-mix(in srgb,var(--vitality) 55%,transparent),var(--vitality))}
+.cchip.bad .cbar i{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 55%,transparent),var(--accent))}
+
+/* ---------- 6. загрузка и пустые состояния: скелетоны-предметы, аккуратные заглушки ---------- */
+#listLoading.loading{padding:12px 0 4px;text-align:left}
+.skel-row{position:relative;height:58px;border-radius:12px;margin-bottom:8px}
+.skel-row::before{content:'';position:absolute;left:7px;top:7px;width:44px;height:44px;border-radius:10px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--line)}
+.skel-row::after{content:'';position:absolute;left:62px;right:18px;top:15px;height:28px;border-radius:4px;
+  background:linear-gradient(var(--hover),var(--hover)) 0 0/58% 11px no-repeat,linear-gradient(var(--hover),var(--hover)) 0 100%/36% 9px no-repeat}
+.loading .err,#listLoading .err{display:block;padding:14px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--accent) 50%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--card));color:var(--ink);font-weight:600;line-height:1.45;text-align:left}
+.loading .retry-btn{display:inline-block;width:auto;margin-top:10px;padding:9px 22px}
+.empty-ic{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 auto;
+  background:radial-gradient(circle at 35% 30%,var(--hover),var(--soft));border:1px solid var(--line);box-shadow:0 12px 24px -16px rgba(0,0,0,.55)}
+.nores{flex-direction:column;gap:4px;text-align:center}
+.nores .empty-ic{margin-bottom:5px}
+.nores b{font-family:var(--font-head);font-weight:600;font-size:15px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);line-height:1.2}
+.nores small{font-size:12px;color:var(--muted)}
+.ah-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:34px 16px 46px;text-align:center;color:var(--muted);font-size:13.5px}
+.ah-empty .empty-ic{margin-bottom:7px}
+.ah-empty b{font-family:var(--font-head);font-weight:600;font-size:17px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);line-height:1.2}
+.ah-empty small{font-size:12.5px;color:var(--muted);max-width:300px;line-height:1.5}
+
+/* ---------- адаптив и уменьшенное движение ---------- */
+@media(max-width:940px){
+  .nores{flex-direction:row;gap:8px;height:auto;padding:10px 0 12px}
+  .nores .empty-ic{width:34px;height:34px;font-size:14px;margin-bottom:0}
+  .nores b{font-size:13px}
+  .nores small{display:none}
+  .strip-arrow{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--line)}
+}
+@media(max-width:700px){
+  .build-head .name{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-card.is-loading{animation:none!important}
+  .item img,.item .bar,.strip-arrow,.rcb-fill{transition:none!important}
+  .item:hover img{transform:none}
+}

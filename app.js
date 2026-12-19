@@ -516,7 +516,7 @@ async function selectHero(id,opts){
   popIn(document.getElementById('heroCard'),0);
   // слайд-анимация слоёв карточки при смене героя
   const hc=document.getElementById('heroCard');
-  hc.classList.remove('slide-in');void hc.offsetWidth;hc.classList.add('slide-in');
+  hc.classList.remove('is-loading','slide-in');void hc.offsetWidth;hc.classList.add('slide-in');
   // подпись под именем: русское имя · слоган; роль и сложность — в теге сверху
   const dots=h.cx?'●'.repeat(Math.min(4,h.cx))+'○'.repeat(Math.max(0,4-h.cx)):'';
   const subParts=[];
@@ -1984,7 +1984,7 @@ function renderAllHeroes(){
   const cnt=document.getElementById('ahCount');
   if(cnt)cnt.textContent=list.length===total?total+' героев':list.length+' из '+total;
   if(!list.length){
-    grid.innerHTML='<div class="ah-empty">Ничего не нашлось 🤷 попробуй другое имя или сбрось фильтр роли.</div>';
+    grid.innerHTML='<div class="ah-empty"><span class="empty-ic" aria-hidden="true">🔍</span><b>Ничего не нашлось</b><small>Попробуй другое имя или сбрось фильтр роли.</small></div>';
     return;
   }
   grid.innerHTML='';
