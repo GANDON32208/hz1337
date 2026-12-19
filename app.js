@@ -1029,7 +1029,7 @@ function applyAbilityOrder(kind,list,heroId,metaText){
   if(abilView.hero!==heroId||currentHero!==heroId)return;
   const steps=normalizeAbilOrder(kind,list);
   if(!steps.length)return;
-  const sigs=[...document.querySelectorAll('#abilGrid .ab-col')].map(c=>+c.dataset.id);
+  const sigs=[...document.querySelectorAll('#abilGrid .ab-row')].map(r=>+r.dataset.id).filter(Boolean);
   const map={},upCount={},seq=[];
   let rec=null;
   // в билдах встречаются дубли шагов, повторные «открытия» и чужие способности — берём только валидную раскачку этого героя
@@ -1060,38 +1060,37 @@ function applyAbilityOrder(kind,list,heroId,metaText){
   }
   if(kind==='build')metaText='раскачка из билда · '+seq.length+' шагов';
   abilView.map=map;abilView.rec=rec;abilView.source=kind;abilView.meta=metaText||'';abilView.steps=seq;abilView.stepIdx=0;
-  document.querySelectorAll('#abilGrid .ab-col').forEach(col=>{
-    const id=+col.dataset.id;
-    const e=map[id]||{};
-    col.querySelectorAll('.ab-up').forEach(btn=>{
-      const tier=+btn.dataset.tier||1;
-      const step=e['t'+tier]||null;
-      btn.dataset.step=step||'';
-      btn.classList.toggle('plan',!!step);
-      const st=btn.querySelector('.up-step');
-      if(st){st.hidden=!step;st.textContent=step?'шаг '+step:''}
+  clearTipPin();hideTip();
+  const grid=document.getElementById('abilGrid');
+  if(grid){
+    grid.querySelectorAll('.ab-row').forEach(row=>{
+      const id=+row.dataset.id;
+      const e=map[id]||{};
+      const ab=ABILITIES[id];
+      if(!ab)return;
+      row.classList.toggle('rec',id===rec);
+      row.querySelectorAll('.ab-slot').forEach(slot=>{
+        const n=+slot.dataset.slot;
+        let html='';
+        if(e.unlock===n)html=abUnlockMark(id,ab.name,n);
+        else for(let t=1;t<=3;t++)if(e['t'+t]===n){html=abUpMark(id,ab,t,n);break}
+        slot.innerHTML=html;
+      });
     });
-    const isRec=id===rec;
-    col.classList.toggle('rec',isRec);
-    const badge=col.querySelector('.ab-rec');
-    if(badge){
-      badge.hidden=!isRec;
-      badge.title=isRec?(kind==='build'?'Билд доводит эту способность до максимума первой':'По статистике эту способность доводят до максимума первой'):'';
-    }
-  });
+    grid.querySelectorAll('.ab-hero').forEach(item=>{
+      const id=+item.dataset.id,isRec=id===rec;
+      item.classList.toggle('rec',isRec);
+      const badge=item.querySelector('.ab-rec');
+      if(badge){
+        badge.hidden=!isRec;
+        badge.title=isRec?(kind==='build'?'Билд доводит эту способность до максимума первой':'По статистике эту способность доводят до максимума первой'):'';
+      }
+    });
+  }
   const m=document.getElementById('abilMeta');
   if(m)m.textContent=metaText||'';
   renderAbilNav();
   setAbilStep(0);
-  // если подсказка закреплена — обновляем её с новыми шагами
-  if(tipPinned){
-    if(tipPinned.classList.contains('ab-up'))showUpgTip(tipPinned,null);
-    else{
-      const col=tipPinned.closest('.ab-col');
-      const ab=col?ABILITIES[+col.dataset.id]:null;
-      if(ab)showTip(ab,null,col?+col.dataset.id:null,tipPinned);
-    }
-  }
 }
 
 /* «Что качать дальше»: пошаговый навигатор по раскачке (открытия способностей + улучшения) */
@@ -1121,13 +1120,16 @@ function setAbilStep(i){
   abilView.stepIdx=i;
   const cur=st[i];
   document.querySelectorAll('#abilGrid .cur').forEach(el=>el.classList.remove('cur'));
-  document.querySelectorAll('#abilGrid .ab-col.cur-step').forEach(el=>el.classList.remove('cur-step'));
-  const col=document.querySelector(`#abilGrid .ab-col[data-id="${cur.id}"]`);
-  if(col){
-    col.classList.add('cur-step');
-    if(cur.unlock){const ic=col.querySelector('.ab-ico');if(ic)ic.classList.add('cur')}
-    else{const b=col.querySelector(`.ab-up[data-tier="${cur.tier}"]`);if(b)b.classList.add('cur')}
+  document.querySelectorAll('#abilGrid .cur-step').forEach(el=>el.classList.remove('cur-step'));
+  const row=document.querySelector(`#abilGrid .ab-row[data-id="${cur.id}"]`);
+  const hero=document.querySelector(`#abilGrid .ab-hero[data-id="${cur.id}"]`);
+  if(hero)hero.classList.add('cur-step');
+  if(row){
+    row.classList.add('cur-step');
+    const mk=row.querySelector(cur.unlock?'.ab-unlock':`.ab-up[data-tier="${cur.tier}"]`);
+    if(mk)mk.classList.add('cur');
   }
+  if(hero&&cur.unlock){const ic=hero.querySelector('.ab-ico');if(ic)ic.classList.add('cur')}
   const pos=nav.querySelector('[data-pos]');
   if(pos)pos.textContent='шаг '+(i+1)+' из '+st.length;
   const act=nav.querySelector('[data-act]');
@@ -1549,6 +1551,16 @@ function renderMetaWeek(){
   sweepLoaded();
 }
 
+const AB_BOLT='<svg viewBox="0 0 12 12" focusable="false"><path d="M7.1.9 2.5 6.5h2.6l-.7 4.6 5-6.2H6.7L7.1.9Z"/></svg>';
+function abUnlockMark(aid,name,step){
+  const lbl='Шаг '+step+': открыть способность «'+name+'»';
+  return `<button type="button" class="ab-unlock" data-id="${aid}" data-step="${step}" aria-label="${escapeHtml(lbl)}" title="${escapeHtml(lbl)}"><span class="ab-dia" aria-hidden="true">${AB_BOLT}</span></button>`;
+}
+function abUpMark(aid,ab,tier,step){
+  const cost=AB_UP_COST[tier];
+  const lbl=ab.name+': улучшение '+tier+' — стоимость '+cost+' '+abilPlural(cost)+', шаг '+step;
+  return `<button type="button" class="ab-up" data-tier="${tier}" data-id="${aid}" data-step="${step}" aria-label="${escapeHtml(lbl)}" title="${escapeHtml(lbl)}"><span class="ab-dia" aria-hidden="true">${AB_BOLT}</span><span class="ab-cost" aria-hidden="true">${cost}</span></button>`;
+}
 function renderAbilities(heroId){
   const card=document.getElementById('abilCard');
   const grid=document.getElementById('abilGrid');
@@ -1569,32 +1581,27 @@ function renderAbilities(heroId){
   if(!list.length)return;
   const hint=document.getElementById('abilHint');
   if(hint)hint.textContent=isTouchDev
-    ?'Ромбы 5 / 2 / 1 — стоимость улучшения в очках способностей · нажми на ромб — что улучшается · на способность — описание'
-    :'Ромбы 5 / 2 / 1 — стоимость улучшения в очках способностей · наведи на ромб — что улучшается · на способность — описание';
+    ?'Фиолетовый ромб — открытие способности · белые ромбы 1 / 2 / 5 — улучшения (цена в очках способностей) · столбцы — шаги раскачки 1–16 · нажми на ромб или способность'
+    :'Фиолетовый ромб — открытие способности · белые ромбы 1 / 2 / 5 — улучшения (цена в очках способностей) · столбцы — шаги раскачки 1–16 · наведи на ромб или способность';
   const meta=document.getElementById('abilMeta');
   if(meta)meta.textContent='наведи на улучшение, чтобы увидеть, что оно меняет';
+  let top='',rows='';
   list.forEach(({aid,ab},idx)=>{
     const cd=ab.cd&&ab.cd!=='0'?('КД '+ab.cd+' с'):'';
     const dur=ab.dur&&ab.dur!=='0'?('длит. '+ab.dur+' с'):'';
     const metaLine=cd||dur||'пассивная';
-    const col=document.createElement('article');
-    col.className='ab-col';
-    col.dataset.id=aid;
-    col.style.setProperty('--ai',idx);
-    const pills=[3,2,1].map(tier=>{
-      const upg=(ab.upg||[])[tier-1];
-      const hasEmpty=!(upg&&upg.length);
-      const cost=AB_UP_COST[tier];
-      const lbl=ab.name+': улучшение '+tier+' — что улучшает';
-      return `<button type="button" class="ab-up${hasEmpty?' no-num':''}" data-tier="${tier}" data-id="${aid}" aria-label="${escapeHtml(lbl)}"><span class="up-dia" aria-hidden="true"></span><span class="up-cost">${cost}</span><span class="up-step" hidden></span></button>`;
-    }).join('');
-    col.innerHTML=`<div class="ab-ups">${pills}</div>`+
+    const nm=escapeHtml(ab.name),img=escapeHtml(ab.img||'');
+    top+=`<article class="ab-hero" data-id="${aid}" style="--ai:${idx}">`+
       `<div class="ab-ico-wrap"><span class="ab-rec" hidden>Рекомендуется</span>`+
-      `<button type="button" class="ab-ico" data-id="${aid}" aria-label="${escapeHtml(ab.name)} — описание способности"><img loading="lazy" src="${escapeHtml(ab.img||'')}" alt="${escapeHtml(ab.name)}" draggable="false"><span class="ab-num">${idx+1}</span></button></div>`+
-      `<div class="ab-name">${escapeHtml(ab.name)}</div>`+
-      `<div class="ab-meta">${escapeHtml(metaLine)}</div>`;
-    grid.appendChild(col);
+      `<button type="button" class="ab-ico" data-id="${aid}" aria-label="${nm} — описание способности"><img loading="lazy" src="${img}" alt="${nm}" draggable="false"></button></div>`+
+      `<div class="ab-name" title="${nm}">${nm}</div>`+
+      `<div class="ab-meta">${escapeHtml(metaLine)}</div></article>`;
+    rows+=`<div class="ab-row" data-id="${aid}">`+
+      `<button type="button" class="ab-rh" data-id="${aid}" aria-label="${nm} — описание способности" title="${nm}"><img loading="lazy" src="${img}" alt="" draggable="false"></button>`+
+      Array.from({length:16},(_,k)=>`<div class="ab-slot" data-slot="${k+1}"></div>`).join('')+
+      `</div>`;
   });
+  grid.innerHTML=`<div class="ab-top">${top}</div><div class="ab-matrix" role="group" aria-label="Раскачка способностей: столбцы — шаги 1–16">${rows}</div>`;
   reveal(card,0);
   sweepLoaded();
 }
@@ -1688,8 +1695,7 @@ function showTip(ab,e,aid,anchor){
 function showUpgTip(btn,e){
   if(!btn)return;
   if(tipPinned&&tipPinned!==btn)return;
-  const col=btn.closest('.ab-col');
-  const aid=col?+col.dataset.id:0;
+  const aid=+btn.dataset.id||0;
   const ab=ABILITIES[aid];
   if(!ab)return;
   const tier=+btn.dataset.tier||1;
@@ -1716,11 +1722,13 @@ function showUpgTip(btn,e){
 (function bindAbilTips(){
   const grid=document.getElementById('abilGrid');
   if(!grid)return;
+  const SEL='.ab-up, .ab-ico, .ab-name, .ab-rh, .ab-unlock';
+  const scopeOf=el=>el&&el.closest?el.closest('.ab-hero, .ab-row'):null;
   const abOf=el=>{
-    const col=el&&el.closest?el.closest('.ab-col'):null;
-    const aid=col?+col.dataset.id:0;
+    const holder=el&&el.closest?el.closest('[data-id]'):null;
+    const aid=holder?+holder.dataset.id:0;
     const ab=aid?ABILITIES[aid]:null;
-    return ab?{aid,ab,col}:null;
+    return ab?{aid,ab,scope:scopeOf(el)}:null;
   };
   grid.addEventListener('mouseover',e=>{
     const up=e.target.closest&&e.target.closest('.ab-up');
@@ -1730,7 +1738,7 @@ function showUpgTip(btn,e){
       showUpgTip(up,e);
       return;
     }
-    const ico=e.target.closest&&e.target.closest('.ab-ico, .ab-name');
+    const ico=e.target.closest&&e.target.closest('.ab-ico, .ab-name, .ab-rh, .ab-unlock');
     if(ico&&!tipPinned){
       const o=abOf(ico);
       if(o)showTip(o.ab,e,o.aid,ico);
@@ -1738,13 +1746,13 @@ function showUpgTip(btn,e){
   });
   grid.addEventListener('mousemove',e=>{if(tipEl.style.display==='block')moveTip(e)});
   grid.addEventListener('mouseout',e=>{
-    const from=e.target.closest&&e.target.closest('.ab-up, .ab-ico, .ab-name');
+    const from=e.target.closest&&e.target.closest(SEL);
     if(!from)return;
-    const to=e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.ab-up, .ab-ico, .ab-name');
+    const to=e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest(SEL);
     if(from===to)return;
     const fromUp=from.classList.contains('ab-up'),toUp=!!(to&&to.classList.contains('ab-up'));
-    // переходы внутри одной группы одной колонки (иконка ↔ название, ромб ↔ ромб) не прячут тултип
-    if(fromUp===toUp&&to&&from.closest('.ab-col')===to.closest('.ab-col'))return;
+    // переходы внутри одной способности (иконка ↔ название, ромб ↔ ромб строки) не прячут тултип
+    if(fromUp===toUp&&to&&scopeOf(from)===scopeOf(to))return;
     if(fromUp)from.classList.remove('hov');
     if(!tipPinned)hideTip();
   });
@@ -1758,12 +1766,13 @@ function showUpgTip(btn,e){
       showUpgTip(up,e);
       return;
     }
-    const ico=e.target.closest&&e.target.closest('.ab-ico, .ab-name');
+    const ico=e.target.closest&&e.target.closest('.ab-ico, .ab-name, .ab-rh, .ab-unlock');
     if(ico){
       e.stopPropagation();
       const o=abOf(ico);
       if(!o)return;
-      const btn=o.col.querySelector('.ab-ico');
+      const btn=ico.matches('button')?ico:(o.scope?o.scope.querySelector('button'):null);
+      if(!btn)return;
       if(tipPinned===btn){clearTipPin();hideTip();return}
       setTipPin(btn);
       showTip(o.ab,e,o.aid,btn);
@@ -1772,11 +1781,11 @@ function showUpgTip(btn,e){
   grid.addEventListener('focusin',e=>{
     const up=e.target.closest&&e.target.closest('.ab-up');
     if(up&&!tipPinned){up.classList.add('hov');showUpgTip(up,null);return}
-    const ico=e.target.closest&&e.target.closest('.ab-ico');
+    const ico=e.target.closest&&e.target.closest('.ab-ico, .ab-rh, .ab-unlock');
     if(ico&&!tipPinned){const o=abOf(ico);if(o)showTip(o.ab,null,o.aid,ico)}
   });
   grid.addEventListener('focusout',e=>{
-    const from=e.target.closest&&e.target.closest('.ab-up, .ab-ico');
+    const from=e.target.closest&&e.target.closest('.ab-up, .ab-ico, .ab-rh, .ab-unlock');
     if(!from)return;
     if(from.classList.contains('ab-up'))from.classList.remove('hov');
     if(!tipPinned)hideTip();
@@ -1785,12 +1794,12 @@ function showUpgTip(btn,e){
 // клик мимо закреплённой подсказки — закрыть
 document.addEventListener('click',e=>{
   if(!tipPinned)return;
-  if(e.target.closest&&e.target.closest('.ab-up, .ab-ico')===tipPinned)return;
+  if(e.target.closest&&e.target.closest('.ab-up, .ab-ico, .ab-name, .ab-rh, .ab-unlock')===tipPinned)return;
   clearTipPin();hideTip();
 });
 // на тач: тап мимо ромба/способности закрывает тултип
 document.addEventListener('touchstart',e=>{
-  if(e.target.closest&&e.target.closest('.ab-up, .ab-ico, .ab-name'))return;
+  if(e.target.closest&&e.target.closest('.ab-up, .ab-ico, .ab-name, .ab-rh, .ab-unlock'))return;
   clearTipPin();hideTip();
 },{passive:true});
 
