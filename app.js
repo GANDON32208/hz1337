@@ -1026,43 +1026,38 @@ function normalizeAbilOrder(kind,list){
   }
   return steps;
 }
-/* применяет раскачку к панели: «шаг N» на ромбах, бейдж «Рекомендуется», навигатор «Что качать дальше» */
+/* применяет раскачку к панели: «шаг N» на ромбах и бейдж «Рекомендуется» */
 function applyAbilityOrder(kind,list,heroId,metaText){
   heroId=+heroId;
   if(abilView.hero!==heroId||currentHero!==heroId)return;
   const steps=normalizeAbilOrder(kind,list);
   if(!steps.length)return;
   const sigs=[...document.querySelectorAll('#abilGrid .ab-row')].map(r=>+r.dataset.id).filter(Boolean);
-  const map={},upCount={},seq=[];
+  const map={},upCount={};let n=0;
   let rec=null;
   // в билдах встречаются дубли шагов, повторные «открытия» и чужие способности — берём только валидную раскачку этого героя
   steps.forEach(s=>{
     if(!sigs.includes(s.id))return;
-    const ab=ABILITIES[s.id];
     const e=map[s.id]||(map[s.id]={});
     if(s.unlock){
       if(e.unlock!=null)return; // способность уже открыта выше — повтор игнорируем
-      const n=seq.length+1;
-      e.unlock=n;
-      if(ab)seq.push({id:s.id,unlock:true,name:ab.name,icon:ab.img,step:n});
+      e.unlock=++n;
       return;
     }
     const done=upCount[s.id]||0;
     if(done>=3)return; // все 3 улучшения способности уже учтены
     upCount[s.id]=done+1;
     const tier=done+1;
-    const n=seq.length+1;
-    if(e['t'+tier]==null)e['t'+tier]=n;
+    if(e['t'+tier]==null)e['t'+tier]=++n;
     if(tier===3&&rec==null)rec=s.id; // первая способность, доведённая до максимума
-    if(ab)seq.push({id:s.id,unlock:false,tier,name:ab.name,icon:ab.img,step:n});
   });
-  if(!seq.length)return;
+  if(!n)return;
   if(rec==null){
     let best=-1;
     for(const id of sigs){const c=upCount[id]||0;if(c>best){best=c;rec=id}}
   }
-  if(kind==='build')metaText='раскачка из билда · '+seq.length+' шагов';
-  abilView.map=map;abilView.rec=rec;abilView.source=kind;abilView.meta=metaText||'';abilView.steps=seq;abilView.stepIdx=0;
+  if(kind==='build')metaText='раскачка из билда · '+n+' шагов';
+  abilView.map=map;abilView.rec=rec;abilView.source=kind;abilView.meta=metaText||'';
   clearTipPin();hideTip();
   const grid=document.getElementById('abilGrid');
   if(grid){
@@ -1092,75 +1087,8 @@ function applyAbilityOrder(kind,list,heroId,metaText){
   }
   const m=document.getElementById('abilMeta');
   if(m)m.textContent=metaText||'';
-  renderAbilNav();
-  setAbilStep(0);
 }
 
-/* «Что качать дальше»: пошаговый навигатор по раскачке (открытия способностей + улучшения) */
-function renderAbilNav(){
-  const nav=document.getElementById('abStepNav');
-  if(!nav)return;
-  const st=abilView.steps;
-  if(!st||!st.length){nav.hidden=true;nav.innerHTML='';return}
-  nav.hidden=false;
-  nav.innerHTML=
-    `<div class="ab-nav-top"><div class="ab-nav-title">Что качать дальше <span class="ab-nav-pos" data-pos></span></div>`+
-    `<div class="ab-nav-btns"><button type="button" class="ab-nav-btn" data-nav="prev" aria-label="Предыдущий шаг" title="Предыдущий шаг">←</button>`+
-    `<button type="button" class="ab-nav-btn next" data-nav="next">Вперёд <span aria-hidden="true">→</span></button></div></div>`+
-    `<div class="ab-nav-act" data-act aria-live="polite"></div>`+
-    `<div class="ab-nav-track" role="group" aria-label="Все шаги раскачки">`+
-    st.map((s,k)=>{
-      const what=s.unlock?'открыть способность':('улучшение '+s.tier);
-      const lbl='Шаг '+(k+1)+' из '+st.length+': '+what+' — '+s.name;
-      return `<button type="button" class="ab-seg" data-nav="step" data-i="${k}" title="${escapeHtml(lbl)}" aria-label="${escapeHtml(lbl)}"></button>`;
-    }).join('')+`</div>`;
-}
-/* перейти к шагу раскачки i (0..N-1): подсвечивает ромб/иконку в панели и обновляет навигатор */
-function setAbilStep(i){
-  const st=abilView.steps,nav=document.getElementById('abStepNav');
-  if(!st||!st.length||!nav)return;
-  i=Math.max(0,Math.min(st.length-1,i));
-  abilView.stepIdx=i;
-  const cur=st[i];
-  document.querySelectorAll('#abilGrid .cur').forEach(el=>el.classList.remove('cur'));
-  document.querySelectorAll('#abilGrid .cur-step').forEach(el=>el.classList.remove('cur-step'));
-  const row=document.querySelector(`#abilGrid .ab-row[data-id="${cur.id}"]`);
-  const hero=document.querySelector(`#abilGrid .ab-hero[data-id="${cur.id}"]`);
-  if(hero)hero.classList.add('cur-step');
-  if(row){
-    row.classList.add('cur-step');
-    const mk=row.querySelector(cur.unlock?'.ab-unlock':`.ab-up[data-tier="${cur.tier}"]`);
-    if(mk)mk.classList.add('cur');
-  }
-  if(hero&&cur.unlock){const ic=hero.querySelector('.ab-ico');if(ic)ic.classList.add('cur')}
-  const pos=nav.querySelector('[data-pos]');
-  if(pos)pos.textContent='шаг '+(i+1)+' из '+st.length;
-  const act=nav.querySelector('[data-act]');
-  if(act)act.innerHTML=cur.unlock
-    ?`<span class="ab-nav-verb">Открыть способность</span><img class="ab-nav-ico" src="${escapeHtml(cur.icon||'')}" alt=""><b>${escapeHtml(cur.name)}</b>`
-    :`<span class="ab-nav-verb">Улучшение ${cur.tier}</span><img class="ab-nav-ico" src="${escapeHtml(cur.icon||'')}" alt=""><b>${escapeHtml(cur.name)}</b><span class="ab-nav-cost"><i class="up-dia" aria-hidden="true"></i>${AB_UP_COST[cur.tier]} ${abilPlural(AB_UP_COST[cur.tier])}</span>`;
-  nav.querySelectorAll('.ab-seg').forEach((s,k)=>{
-    s.classList.toggle('on',k===i);
-    s.classList.toggle('done',k<i);
-    if(k===i)s.setAttribute('aria-current','step');else s.removeAttribute('aria-current');
-  });
-  const prev=nav.querySelector('[data-nav="prev"]'),next=nav.querySelector('[data-nav="next"]');
-  if(prev)prev.disabled=i===0;
-  if(next){next.disabled=i===st.length-1;next.innerHTML=i===st.length-1?'Готово ✓':'Вперёд <span aria-hidden="true">→</span>'}
-}
-(function bindAbilNav(){
-  const nav=document.getElementById('abStepNav');
-  if(!nav)return;
-  nav.addEventListener('click',e=>{
-    const b=e.target.closest&&e.target.closest('[data-nav]');
-    if(!b||b.disabled)return;
-    const st=abilView.steps;
-    if(!st||!st.length)return;
-    let i=abilView.stepIdx;
-    if(b.dataset.nav==='prev')i--;else if(b.dataset.nav==='next')i++;else if(b.dataset.nav==='step')i=+b.dataset.i||0;
-    setAbilStep(i);
-  });
-})();
 function renderOrderStats(top,heroId){
   const wr=Math.round(100*top.wins/Math.max(1,top.wins+top.losses));
   applyAbilityOrder('stats',top.abilities,heroId==null?currentHero:heroId,`раскачка ${top.label} · винрейт ${wr}%`);
@@ -1576,10 +1504,8 @@ function renderAbilities(heroId){
     if(ab)list.push({aid,ab});
   });
   clearTipPin();hideTip();
-  abilView={hero:heroId,map:null,rec:null,source:null,meta:'',steps:null,stepIdx:0};
+  abilView={hero:heroId,map:null,rec:null,source:null,meta:''};
   grid.innerHTML='';
-  const nav=document.getElementById('abStepNav');
-  if(nav){nav.hidden=true;nav.innerHTML=''}
   card.style.display=list.length?'block':'none';
   if(!list.length)return;
   const hint=document.getElementById('abilHint');
