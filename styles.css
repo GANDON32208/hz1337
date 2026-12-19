@@ -1107,3 +1107,58 @@
   .item img,.item .bar,.strip-arrow,.rcb-fill{transition:none!important}
   .item:hover img{transform:none}
 }
+
+  /* ===================== v14: популярные предметы — выбор героя, его популярные и редкие предметы ===================== */
+  /* на низких экранах карточка прокручивается, чтобы график не обрезался; в полноэкранном режиме скроллится только график */
+  .im-card:not(.full){overflow-y:auto;overflow-x:hidden}
+  .im-card:not(.full) .im-chart-wrap,.im-card:not(.full) .im-scroll{flex:0 0 auto}
+  .im-card.full{overflow:hidden}
+  .im-hero{font-family:inherit;font-weight:600;font-size:12px;height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;outline:none;max-width:170px;min-width:132px;transition:border-color .18s,box-shadow .18s}
+  .im-hero:hover{border-color:var(--ink2)}
+  .im-hero:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+  .im-pop{display:flex;flex-direction:column;gap:5px;margin-top:10px;flex:0 0 auto;min-width:0}
+  .im-pop[hidden]{display:none}
+  .im-pop-row{display:flex;align-items:center;gap:8px;min-width:0}
+  .im-pop-lbl{flex:0 0 auto;width:112px;display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);line-height:1.2;white-space:nowrap}
+  .im-pop-lbl::before{content:'';width:8px;height:8px;border-radius:2px;flex:0 0 auto;background:var(--pc,#94a3b8)}
+  .im-pop-lbl.top{--pc:#22c55e}
+  .im-pop-lbl.bot{--pc:#f97316}
+  .im-pops{display:flex;align-items:center;gap:6px;min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:1px 0;-webkit-overflow-scrolling:touch}
+  .im-pops::-webkit-scrollbar{display:none}
+  .im-pchip{position:relative;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:28px;padding:2px 9px 2px 3px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:11.5px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap;transition:border-color .16s,background .16s,box-shadow .16s,transform .16s;-webkit-tap-highlight-color:transparent}
+  .im-pchip img{width:22px;height:22px;border-radius:50%;object-fit:contain;background:#0e141c;padding:2px;flex:0 0 auto;pointer-events:none}
+  .im-pchip-n{max-width:124px;overflow:hidden;text-overflow:ellipsis}
+  .im-pchip b{font-family:var(--font-head);font-weight:700;font-size:11.5px;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .im-pchip.strong b{color:#15803d}
+  .im-pchip.weak b{color:#c2410c}
+  html[data-theme="dark"] .im-pchip.strong b{color:#5ee08a}
+  html[data-theme="dark"] .im-pchip.weak b{color:#ff8f6b}
+  .im-pchip:hover,.im-pchip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--soft));transform:translateY(-1px)}
+  .im-pchip.pin{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--soft));box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+  .im-item.hot{z-index:6;transform:scale(1.24);box-shadow:0 6px 18px var(--im-tile-shadow),0 0 0 2px var(--im-c)}
+  html[data-theme="dark"] .im-item.hot{box-shadow:0 6px 18px var(--im-tile-shadow),0 0 0 2px var(--im-c),0 0 14px -2px var(--im-c)}
+  .im-item.pinned{z-index:5;box-shadow:0 0 0 2px var(--im-c),0 6px 16px var(--im-tile-shadow)}
+  html[data-theme="dark"] .im-item.pinned{box-shadow:0 0 0 2px var(--im-c),0 6px 16px var(--im-tile-shadow),0 0 12px -3px var(--im-c)}
+  @media(max-width:760px){
+    .im-tools{flex-wrap:nowrap;gap:6px}
+    .im-hero{flex:1 1 auto;min-width:0;max-width:none;width:auto;height:38px;font-size:12px;padding:0 6px}
+    .im-toggle{flex:0 0 auto}
+    .im-toggle button{padding:7px 9px;font-size:10.5px;letter-spacing:.05em}
+    .im-pop{margin-top:8px;gap:4px}
+    .im-pop-row{gap:6px}
+    .im-pop-lbl{width:100px;font-size:9px;letter-spacing:.04em;gap:4px}
+    .im-pop-lbl::before{width:7px;height:7px}
+    .im-pchip{height:30px;font-size:11px;padding:2px 8px 2px 3px;gap:5px}
+    .im-pchip img{width:23px;height:23px}
+    .im-pchip-n{max-width:92px}
+    .im-pops{gap:5px}
+  }
+  @media(max-width:380px){
+    .im-tools{flex-wrap:wrap}
+    .im-hero{flex:1 1 100%;order:-1;height:36px}
+    .im-icon-btn,.modal-x{width:38px;height:38px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .im-pchip{transition:none!important}
+    .im-pchip:hover{transform:none}
+  }

@@ -2043,6 +2043,10 @@ const IM_GRADES={
 };
 const IM_TIER=['','I','II','III','IV','V'];
 let popData=null,popLoading=null,popNw=null,popNwLoading=null,popMode='time',popPinned=null,popHover=null,popLayout=null,popToken=0,popResizeT=null;
+/* выбранный герой в «Популярных предметах» (null = все герои) и его кэши: строки, средние души, тоталы матчей */
+let popHero=null;
+const popHeroCache={},popHeroLoading={},popHeroNw={},popHeroNwLoading={};
+let popHeroTotals=null,popHeroTotalsLoading=null;
 
 function popPlural(n){const m=n%10,d=n%100;if(m===1&&d!==11)return 'предмет';if(m>=2&&m<=4&&(d<10||d>=20))return 'предмета';return 'предметов'}
 function popGrade(g,wpa){
@@ -2109,52 +2113,177 @@ async function loadPopSouls(){
   popNwLoading=job;
   try{return await job}finally{if(popNwLoading===job)popNwLoading=null}
 }
-function imRows(){return popData?popData.rows.filter(r=>ITEMS[r.id]):[]}
-function imSouls(r){return (popNw&&popNw[r.id])||ITEMS[r.id].cost||0}
+/* ---------- выбранный герой: его WPA, время покупки и популярность предметов ---------- */
+function popHeroObj(id){return id==null?null:HEROES.find(h=>h.id===id)||null}
+async function loadPopHeroTotals(){
+  if(popHeroTotals)return popHeroTotals;
+  const c=cacheGet('pop_hero_tot_v1');
+  if(c&&c.byId&&Object.keys(c.byId).length){popHeroTotals=c.byId;return popHeroTotals}
+  if(popHeroTotalsLoading)return popHeroTotalsLoading;
+  const job=popFetch(API+'/v1/analytics/hero-stats?bucket=no_bucket').then(rows=>{
+    if(!Array.isArray(rows)||!rows.length)throw new Error('API вернул пустой список героев');
+    const byId={};
+    for(const r of rows)if(r&&r.hero_id&&r.matches>0)byId[r.hero_id]=r.matches;
+    cacheSet('pop_hero_tot_v1',{byId});
+    popHeroTotals=byId;return byId;
+  });
+  popHeroTotalsLoading=job;
+  try{return await job}finally{if(popHeroTotalsLoading===job)popHeroTotalsLoading=null}
+}
+/* строки героя: WPA среди его покупок, его время покупки, винрейт и как часто он берёт предмет (pick, % его матчей) */
+async function loadPopHero(heroId,force){
+  const hid=+heroId;
+  if(popHeroCache[hid]&&!force)return popHeroCache[hid];
+  if(popHeroLoading[hid]&&!force)return popHeroLoading[hid];
+  if(!force){
+    const c=cacheGet('pop_hero_v1_'+hid);
+    if(c&&Array.isArray(c.rows)&&c.rows.length){popHeroCache[hid]=c;return c}
+  }
+  const job=(async()=>{
+    const [wpa,st,totals]=await Promise.all([
+      popFetch(API+'/v1/analytics/item-wpa-stats?min_purchases=20&hero_ids='+hid),
+      popFetch(API+'/v1/analytics/item-stats?min_matches=20&hero_id='+hid),
+      loadPopHeroTotals()
+    ]);
+    if(!Array.isArray(wpa)||!Array.isArray(st)||!wpa.length||!st.length)throw new Error('API вернул пустой список предметов');
+    const wm=new Map(wpa.map(x=>[x.item_id,x]));
+    const total=totals[hid]||0;
+    const rows=[];
+    for(const s of st){
+      const w=wm.get(s.item_id);
+      if(!w||typeof w.wpa!=='number'||!isFinite(w.wpa)||!ITEMS[s.item_id])continue;
+      if(!isFinite(s.avg_buy_time_s)||!ITEMS[s.item_id].cost)continue;
+      const num=x=>typeof x==='number'&&isFinite(x);
+      rows.push({id:s.item_id,wpa:+w.wpa.toFixed(3),buy:Math.round(s.avg_buy_time_s),m:s.matches||0,wins:num(s.wins)?s.wins:0,p:w.purchases||0,g:w.grade||'unclear',
+        wlow:num(w.wpa_low)?+w.wpa_low.toFixed(3):null,whigh:num(w.wpa_high)?+w.wpa_high.toFixed(3):null,
+        pick:total>0?+((s.matches||0)/total*100).toFixed(3):null});
+    }
+    if(rows.length<5)throw new Error('У героя слишком мало данных для графика');
+    const d={rows,total,ts:Date.now()};
+    cacheSet('pop_hero_v1_'+hid,d);
+    popHeroCache[hid]=d;return d;
+  })();
+  popHeroLoading[hid]=job;
+  try{return await job}finally{if(popHeroLoading[hid]===job)delete popHeroLoading[hid]}
+}
+async function loadPopHeroSouls(heroId){
+  const hid=+heroId;
+  if(popHeroNw[hid])return popHeroNw[hid];
+  const c=cacheGet('pop_hero_nw_'+hid);
+  if(c&&c.byId&&Object.keys(c.byId).length){popHeroNw[hid]=c.byId;return popHeroNw[hid]}
+  if(popHeroNwLoading[hid])return popHeroNwLoading[hid];
+  const job=popFetch(API+'/v1/analytics/item-stats?min_matches=20&hero_id='+hid+'&bucket=net_worth_by_5000').then(rows=>{
+    if(!Array.isArray(rows)||!rows.length)throw new Error('API вернул пустой список');
+    const agg={};
+    for(const r of rows){
+      const id=r.item_id,m=r.matches||0;
+      if(!m)continue;
+      const a=agg[id]||(agg[id]={s:0,n:0});
+      a.s+=(r.bucket+2500)*m;a.n+=m;
+    }
+    const byId={};
+    for(const id in agg)if(agg[id].n>0)byId[id]=Math.round(agg[id].s/agg[id].n);
+    cacheSet('pop_hero_nw_'+hid,{byId});
+    popHeroNw[hid]=byId;return byId;
+  });
+  popHeroNwLoading[hid]=job;
+  try{return await job}finally{if(popHeroNwLoading[hid]===job)delete popHeroNwLoading[hid]}
+}
+function imRows(){
+  if(popHero!=null){
+    const d=popHeroCache[popHero];
+    return d?d.rows.filter(r=>ITEMS[r.id]):[];
+  }
+  return popData?popData.rows.filter(r=>ITEMS[r.id]):[];
+}
+function imSouls(r){
+  if(popHero!=null){const n=popHeroNw[popHero];return (n&&n[r.id])||ITEMS[r.id].cost||0}
+  return (popNw&&popNw[r.id])||ITEMS[r.id].cost||0;
+}
+/* как часто герой берёт предмет: проценты с разумной точностью для редких предметов */
+function fmtPick(p){
+  if(p==null||!isFinite(p))return '—';
+  if(p>=10)return Math.round(p)+'%';
+  if(p>=0.1)return (+p.toFixed(1))+'%';
+  if(p>=0.01)return p.toFixed(2)+'%';
+  return '<0.01%';
+}
+function markImChip(id,on){const c=document.querySelector('#imPop .im-pchip[data-id="'+id+'"]');if(c)c.classList.toggle('on',!!on)}
+/* подсветка закреплённого предмета: рамка на маркере и на чипе подборки */
+function paintImPin(){
+  document.querySelectorAll('#imChart .im-item.pinned').forEach(el=>{if(popPinned==null||+el.dataset.id!==popPinned)el.classList.remove('pinned')});
+  document.querySelectorAll('#imPop .im-pchip.pin').forEach(el=>{if(popPinned==null||+el.dataset.id!==popPinned)el.classList.remove('pin')});
+  if(popPinned==null)return;
+  const m=document.querySelector('#imChart .im-item[data-id="'+popPinned+'"]');if(m)m.classList.add('pinned');
+  const c=document.querySelector('#imPop .im-pchip[data-id="'+popPinned+'"]');if(c)c.classList.add('pin');
+}
+/* «Часто берут» / «Почти не берут» у выбранного героя: верх и низ по доле его матчей с предметом */
+function renderPopPops(rows,hero){
+  const pop=document.getElementById('imPop');
+  if(!pop)return;
+  const withPick=hero&&rows?rows.filter(r=>typeof r.pick==='number'):[];
+  if(!withPick.length){pop.hidden=true;pop.innerHTML='';return}
+  const by=[...withPick].sort((a,b)=>b.pick-a.pick);
+  const top=by.slice(0,5),rare=by.slice(-5).reverse();
+  const chip=r=>{
+    const it=ITEMS[r.id],gr=popGrade(r.g,r.wpa),pk=fmtPick(r.pick);
+    return `<button type="button" class="im-pchip ${gr.cls}" data-id="${r.id}" title="${escapeHtml(it.name)} · ${pk} матчей ${escapeHtml(hero.name)} · WPA ${fmtWpa(r.wpa)}"><img src="${escapeHtml(it.img||'')}" alt="" loading="lazy" draggable="false"><span class="im-pchip-n">${escapeHtml(it.name)}</span><b>${pk}</b></button>`;
+  };
+  pop.innerHTML=`<div class="im-pop-row"><span class="im-pop-lbl top">Часто берут</span><div class="im-pops" role="group" aria-label="Самые популярные предметы: ${escapeHtml(hero.name)}">${top.map(chip).join('')}</div></div>
+  <div class="im-pop-row"><span class="im-pop-lbl bot">Почти не берут</span><div class="im-pops" role="group" aria-label="Самые редкие предметы: ${escapeHtml(hero.name)}">${rare.map(chip).join('')}</div></div>`;
+  pop.hidden=false;
+  if(typeof sweepLoaded==='function')sweepLoaded();
+}
 function syncImMode(){
   const isTime=popMode==='time';
+  const h=popHeroObj(popHero);
   const sub=document.getElementById('imSub');
-  if(sub)sub.textContent=(isTime?'Вклад в победу и среднее время покупки':'Вклад в победу и средние души при покупке')+(innerWidth<760?' · листайте график вбок':'');
+  if(sub)sub.textContent=(h?h.name+' · ':'')+(isTime?'вклад в победу и среднее время покупки':'вклад в победу и средние души при покупке')+(innerWidth<760?' · листайте график вбок':'');
   const tg=document.getElementById('imMode');
   if(tg)[...tg.querySelectorAll('button')].forEach(b=>{
     const on=b.dataset.mode===popMode;
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
   });
+  const sel=document.getElementById('imHero');
+  if(sel&&sel.options.length>1)sel.value=h?String(h.id):'';
   const note=document.getElementById('imNote');
-  if(note&&popData){
-    const n=imRows().length;
-    note.textContent=n+' '+popPlural(n)+' · WPA — вклад в победу, процентные пункты · '+(isTime?'данные за 30 дней':'души — средний нетворс при покупке · данные за 30 дней');
+  const rowsNow=imRows();
+  if(note&&(rowsNow.length||popData)){
+    const n=rowsNow.length;
+    if(h)note.textContent=n+' '+popPlural(n)+' · WPA — вклад в победу у '+h.name+' · '+(isTime?'время покупки у '+h.name:'души — средний нетворс у '+h.name)+' · данные за 30 дней';
+    else note.textContent=n+' '+popPlural(n)+' · WPA — вклад в победу, процентные пункты · '+(isTime?'данные за 30 дней':'души — средний нетворс при покупке · данные за 30 дней');
   }
 }
 async function renderPopItems(force){
   const chart=document.getElementById('imChart');
-  const card=document.getElementById('imCard');
   const foot=document.getElementById('imFoot');
+  const pop=document.getElementById('imPop');
   const scroll=document.getElementById('imScroll');
-  const fb=document.getElementById('imFull');
   const token=++popToken;
   popPinned=null;popHover=null;popLayout=null;
-  card.classList.remove('full');
-  if(fb){fb.setAttribute('aria-pressed','false');fb.title='Во весь экран';fb.setAttribute('aria-label','Развернуть на весь экран')}
+  if(pop)pop.hidden=true;
   foot.hidden=true;
   chart.style.width='';chart.style.height='';
   syncImMode();
-  chart.innerHTML='<div class="im-state"><div class="im-spinner" aria-hidden="true"></div><b>Загружаем статистику предметов…</b><small>Винрейт-вклад и время покупки из матчей за последние 30 дней</small></div>';
+  const hero=popHeroObj(popHero);
+  chart.innerHTML='<div class="im-state"><div class="im-spinner" aria-hidden="true"></div><b>Загружаем статистику предметов…</b><small>'+(hero?escapeHtml(hero.name)+' · вклад предметов в победу и время покупки по его матчам за 30 дней':'Винрейт-вклад и время покупки из матчей за последние 30 дней')+'</small></div>';
   try{
-    const d=await loadPopularItems(force);
+    if(hero)await loadPopHero(hero.id,force);else await loadPopularItems(force);
     if(token!==popToken||document.getElementById('itemsModal').hidden)return;
     let rows=imRows();
     if(!rows.length)throw new Error('Нет данных о предметах');
-    if(popMode==='souls'&&!popNw){
+    const needSouls=popMode==='souls'&&(hero?!popHeroNw[hero.id]:!popNw);
+    if(needSouls){
       chart.innerHTML='<div class="im-state"><div class="im-spinner" aria-hidden="true"></div><b>Считаем средние души покупки…</b><small>Запрашиваем распределение покупок по силе души</small></div>';
-      const ok=await loadPopSouls().then(()=>true).catch(()=>false);
+      const ok=await (hero?loadPopHeroSouls(hero.id):loadPopSouls()).then(()=>true).catch(()=>false);
       if(token!==popToken||document.getElementById('itemsModal').hidden)return;
       if(!ok){popMode='time';toast('Не удалось загрузить средние души — показано время покупки')}
       rows=imRows();
     }
     foot.hidden=false;
     scroll.scrollLeft=0;scroll.scrollTop=0;
+    renderPopPops(rows,hero);
     drawPopChart(rows);
     syncImMode();
   }catch(e){
@@ -2226,15 +2355,19 @@ function drawPopChart(rows){
   const card=document.getElementById('imCard');
   const full=card.classList.contains('full');
   const narrow=window.innerWidth<760;
+  const popEl=document.getElementById('imPop');
+  const extra=(popEl&&!popEl.hidden)?Math.max(0,popEl.offsetHeight+8):0;
   const w=Math.max(scroll.clientWidth||0,narrow?900:640);
   let h;
   if(full)h=Math.max(scroll.clientHeight||0,420);
-  else if(narrow)h=Math.min(600,Math.max(420,window.innerHeight-250));
+  else if(narrow)h=Math.max(420,Math.min(600,window.innerHeight-250-extra));
   else{
-    const avail=Math.max(380,window.innerHeight-32-180);
+    const avail=Math.max(340,window.innerHeight-32-180-extra);
     h=Math.min(avail,Math.min(620,Math.max(470,Math.round(w*0.52))));
   }
   chart.style.width=w+'px';chart.style.height=h+'px';
+  const heroNow=popHeroObj(popHero);
+  chart.setAttribute('aria-label','График предметов: вклад в победу и '+(popMode==='time'?'время покупки':'души')+' — '+(heroNow?'герой '+heroNow.name:'все герои'));
   const L=60,R=18,T=22,B=56;
   const plotW=Math.max(100,w-L-R),plotH=Math.max(100,h-T-B);
   const size=popMarkerSize(w,h);
@@ -2316,8 +2449,8 @@ function drawPopChart(rows){
     el.setAttribute('aria-label',`${it.name}: вклад ${fmtWpa(p.r.wpa)}, покупка в среднем ${fmtBuyTime(p.r.buy)}`);
     el.style.cssText=`left:${(p.x-size/2).toFixed(1)}px;top:${(p.y-size/2).toFixed(1)}px;width:${size}px;height:${size}px;--i:${p.k}`;
     el.innerHTML=`<img src="${escapeHtml(it.img||'')}" alt="" loading="lazy" draggable="false">`;
-    el.addEventListener('mouseenter',()=>{popHover=p.r.id;showImTip(p.r.id)});
-    el.addEventListener('mouseleave',()=>{if(popHover===p.r.id)popHover=null;if(popPinned)showImTip(popPinned);else hideImTip()});
+    el.addEventListener('mouseenter',()=>{popHover=p.r.id;showImTip(p.r.id);markImChip(p.r.id,true)});
+    el.addEventListener('mouseleave',()=>{if(popHover===p.r.id)popHover=null;markImChip(p.r.id,false);if(popPinned!=null)showImTip(popPinned);else hideImTip()});
     el.addEventListener('click',e=>{
       e.stopPropagation();
       if(popPinned===p.r.id){popPinned=null;if(popHover)showImTip(popHover);else hideImTip()}
@@ -2329,6 +2462,7 @@ function drawPopChart(rows){
   chart.insertAdjacentHTML('beforeend','<div class="im-tip" id="imTip" hidden></div>');
   popLayout={pts,w,h,L,T,plotW,plotH,size};
   if(popPinned&&!pts.some(p=>p.r.id===popPinned))popPinned=null;
+  paintImPin();
 }
 function showImTip(id){
   const lay=popLayout,tip=document.getElementById('imTip');
@@ -2344,6 +2478,7 @@ function showImTip(id){
     <div class="im-tip-main"><span>Вклад в победу (WPA)</span><b class="im-tip-wpa ${gr.cls}">${fmtWpa(r.wpa)}</b></div>
     ${hasCI?`<div><span>Доверительный интервал</span><b>${r.wlow.toFixed(2)}…${r.whigh.toFixed(2)} <small>пункта</small></b></div>`:''}
     ${wr!=null?`<div><span>Винрейт предмета</span><b>${wr.toFixed(1)}%</b></div>`:''}
+    ${popHero!=null&&typeof r.pick==='number'?`<div><span>Пикрейт у героя</span><b>${fmtPick(r.pick)} <small>матчей</small></b></div>`:''}
     <div><span>Среднее время покупки</span><b>${fmtBuyTime(r.buy)} <small>· ${(r.buy/60).toFixed(1)} мин</small></b></div>
     <div><span>Покупок</span><b>${fmtMatches(r.p)}</b></div>
     <div><span>Матчей</span><b>${fmtMatches(r.m)}</b></div>
@@ -2363,10 +2498,32 @@ function showImTip(id){
   if(top<edge)top=edge;
   tip.style.left=Math.round(left)+'px';
   tip.style.top=Math.round(top)+'px';
+  paintImPin();
 }
-function hideImTip(){const t=document.getElementById('imTip');if(t)t.hidden=true}
+function hideImTip(){const t=document.getElementById('imTip');if(t)t.hidden=true;paintImPin()}
+function exitImFull(){
+  const card=document.getElementById('imCard'),btn=document.getElementById('imFull');
+  if(!card||!btn)return;
+  card.classList.remove('full');
+  btn.setAttribute('aria-pressed','false');btn.title='Во весь экран';btn.setAttribute('aria-label','Развернуть на весь экран');
+}
+function fillImHeroes(){
+  const sel=document.getElementById('imHero');
+  if(!sel||sel.options.length>1)return;
+  sel.innerHTML='<option value="">Все герои</option>'+HEROES.map(h=>`<option value="${h.id}">${escapeHtml(h.name)}</option>`).join('');
+  sel.value=popHero!=null?String(popHero):'';
+}
+function setPopHero(id){
+  id=id==null||id===''?null:+id;
+  if(popHero===id)return;
+  popHero=id;popPinned=null;popHover=null;hideImTip();
+  const pop=document.getElementById('imPop');if(pop)pop.hidden=true;
+  renderPopItems(false);
+}
 function openItemsModal(){
   if(!document.getElementById('allHeroesModal').hidden)closeModal('allHeroesModal');
+  fillImHeroes();
+  exitImFull();
   openModal('itemsModal',document.getElementById('imClose'));
   renderPopItems(false);
 }
@@ -2375,12 +2532,14 @@ async function setPopMode(m){
   const prev=popMode;
   popMode=m;popPinned=null;popHover=null;hideImTip();
   syncImMode();
-  if(!popData||document.getElementById('itemsModal').hidden||!popLayout)return;
-  if(m==='souls'&&!popNw){
+  if(document.getElementById('itemsModal').hidden||!popLayout)return;
+  const hero=popHeroObj(popHero);
+  const needSouls=m==='souls'&&(hero?!popHeroNw[hero.id]:!popNw);
+  if(needSouls){
     const chart=document.getElementById('imChart');
     const token=++popToken;
     chart.innerHTML='<div class="im-state"><div class="im-spinner" aria-hidden="true"></div><b>Считаем средние души покупки…</b><small>Запрашиваем распределение покупок по силе души</small></div>';
-    try{await loadPopSouls()}catch(e){
+    try{await (hero?loadPopHeroSouls(hero.id):loadPopSouls())}catch(e){
       if(token!==popToken)return;
       popMode=prev;syncImMode();
       toast('Не удалось загрузить средние души — попробуйте ещё раз');
@@ -2402,12 +2561,11 @@ function toggleImFull(){
   btn.setAttribute('aria-label',on?'Свернуть':'Развернуть на весь экран');
   popPinned=null;popHover=null;hideImTip();
   requestAnimationFrame(()=>{
-    if(document.getElementById('itemsModal').hidden||!popData||!popLayout)return;
+    if(document.getElementById('itemsModal').hidden||!popLayout)return;
     const rows=imRows();
     if(rows.length)drawPopChart(rows);
   });
 }
-
 function refreshOpenOverlays(){
   if(!document.getElementById('allHeroesModal').hidden)renderAllHeroes();
 }
@@ -2586,6 +2744,29 @@ function initUI(){
   document.getElementById('imCard').addEventListener('keydown',e=>trapFocus(e,e.currentTarget));
   document.getElementById('imFull').onclick=toggleImFull;
   document.getElementById('imMode').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setPopMode(b.dataset.mode)});
+  document.getElementById('imHero').addEventListener('change',e=>setPopHero(e.target.value?+e.target.value:null));
+  document.getElementById('imPop').addEventListener('mouseover',e=>{
+    const c=e.target.closest&&e.target.closest('.im-pchip');if(!c)return;
+    const id=+c.dataset.id;
+    if(popPinned!=null&&popPinned!==id)return;
+    c.classList.add('on');
+    const m=document.querySelector('#imChart .im-item[data-id="'+id+'"]');if(m)m.classList.add('hot');
+    showImTip(id);
+  });
+  document.getElementById('imPop').addEventListener('mouseout',e=>{
+    const c=e.target.closest&&e.target.closest('.im-pchip');if(!c)return;
+    if(e.relatedTarget&&c.contains(e.relatedTarget))return;
+    c.classList.remove('on');
+    const m=document.querySelector('#imChart .im-item[data-id="'+c.dataset.id+'"]');if(m)m.classList.remove('hot');
+    if(popPinned!=null)showImTip(popPinned);else hideImTip();
+  });
+  document.getElementById('imPop').addEventListener('click',e=>{
+    const c=e.target.closest&&e.target.closest('.im-pchip');if(!c)return;
+    e.stopPropagation();
+    const id=+c.dataset.id;
+    if(popPinned===id){popPinned=null;hideImTip()}
+    else{popPinned=id;showImTip(id)}
+  });
   document.getElementById('imChart').addEventListener('click',e=>{
     if(e.target.closest('.im-item'))return;
     popPinned=null;
@@ -2601,7 +2782,7 @@ function initUI(){
     clearTimeout(popResizeT);
     popResizeT=setTimeout(()=>{
       syncImMode();
-      if(document.getElementById('itemsModal').hidden||!popData||!popLayout)return;
+      if(document.getElementById('itemsModal').hidden||!popLayout)return;
       popPinned=null;popHover=null;hideImTip();
       const rows=imRows();if(rows.length)drawPopChart(rows);
     },140);
