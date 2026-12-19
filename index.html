@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
 <div class="page-bg" id="pageBg"><img id="pageBgImg" alt=""></div>
@@ -73,7 +73,6 @@
         <img class="figure" id="heroFigure" alt="">
         <div class="hero-grain" aria-hidden="true"></div>
         <div class="hero-tag" id="heroTag" hidden></div>
-        <button class="hero-share" id="heroShareBtn" type="button" title="Скопировать ссылку на героя" aria-label="Скопировать ссылку на героя">🔗</button>
         <div class="hero-overlay">
           <img class="nameimg" id="heroNameImg" alt="" style="display:none" onerror="this.style.display='none';document.getElementById('heroName').style.display='block'">
           <h1 id="heroName" style="display:none">Загрузка…</h1>
@@ -88,7 +87,7 @@
           <span class="sec-tools">
             <details class="info" id="rankInfo">
               <summary aria-label="Как считаются винрейты и пикрейты">i</summary>
-              <div class="info-pop"><b>Как считаем.</b> Винрейт и пикрейт — по матчам из deadlock-api: либо сумма по всем рангам, либо по выбранному рангу. Ранги идут от Initiate к Eternus. Нажми на ранг или выбери его в списке, чтобы отфильтровать статистику и контрпики.</div>
+              <div class="info-pop"><b>Как считаем.</b> Винрейт и пикрейт — по рейтинговым матчам текущего патча из deadlock-api (как на statlocker.gg): винрейт = победы / матчи, пикрейт = как часто герой есть в составе матча. Ранги идут от Initiate к Eternus. Нажми на ранг или выбери его в списке, чтобы отфильтровать статистику и контрпики.</div>
             </details>
             <select class="rank-select" id="rankFilter" aria-label="Фильтр по рангу"><option value="">Все ранги</option></select>
           </span>
@@ -138,7 +137,6 @@
       <div class="cta-wrap" id="ctaWrap">
         <button class="cta" id="copyBtn">Скопировать предметы билда</button>
         <button class="cta ghost" id="copyIdBtn" title="ID билда из игрового редактора">Скопировать ID билда</button>
-        <button class="cta ghost" id="shareBtn">📸 Скачать карточку билда</button>
       </div>
       <details class="howto" id="howto">
         <summary>Как залить билд в игру</summary>
@@ -157,7 +155,7 @@
 
   <section class="faq" id="faq" aria-label="Частые вопросы">
     <div class="sec-title">Частые вопросы</div>
-    <details><summary>Откуда винрейты, пикрейты и контрпики?</summary><p>Живые данные из <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>: агрегированная статистика матчей по рангам. Винрейт — доля побед героя, пикрейт — как часто его выбирают относительно среднего. Контрпики считаются по матчам выбранного ранга (по умолчанию — Eternus, а если данных мало, берутся близкие ранги).</p></details>
+    <details><summary>Откуда винрейты, пикрейты и контрпики?</summary><p>Живые данные из <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>: статистика рейтинговых матчей текущего патча по рангам — те же числа, что на statlocker.gg. Винрейт — доля побед героя, пикрейт — как часто герой есть в составе матча (в каждом матче 12 игроков). Контрпики считаются по матчам выбранного ранга (по умолчанию — Eternus, а если данных мало, берутся близкие ранги).</p></details>
     <details><summary>Откуда тренд винрейта и мини-график в карточке героя?</summary><p>Раз в сутки GitHub Action сохраняет в репозиторий дневную статистику героев (<code>data/hero-trend.json</code>). Плашка рядом с винрейтом показывает изменение винрейта за последние 7 полных дней по сравнению с предыдущей неделей (в процентных пунктах: например, рост винрейта с 51.7% до 51.9% — это +0.2 пункта), а мини-график — винрейт в скользящем 7-дневном окне за последние 30 дней. Тренд считается по всем рангам; стрелка ↑ — герой стал выигрывать чаще, ↓ — реже.</p></details>
     <details><summary>Что такое «Популярные предметы» и WPA?</summary><p>Карта всех предметов: по вертикали — WPA (win probability added), на сколько процентных пунктов команда покупателя выигрывает чаще по сравнению с другими предметами, купленными в той же ситуации (тот же тир, герой, отрезок игры и шанс на победу команды). «Пункт» — это процентный пункт: +0.40 пункта значит, что винрейт в такой ситуации выше на 0.40 (например, 50.0% → 50.4%), а не «на 0.4% от значения». По горизонтали — среднее время покупки или средние души при покупке (переключатель «Время / Души»). Цвет рамки — оценка API: зелёный — сильнее среднего, серый — спорно, оранжевый — слабее. Данные за 30 дней по всем рангам.</p></details>
     <details><summary>Как читать панель способностей?</summary><p>Четыре колонки — четыре способности героя, как в игре. Верхние ромбы <b>5 / 2 / 1</b> — стоимость улучшений в очках способностей (сверху третье улучшение, снизу первое): наведи или нажми на ромб — увидишь, что именно улучшает это улучшение. Подпись «шаг N» на ромбе — когда билд берёт это улучшение. Синяя плашка «Рекомендуется» — способность, которую билд доводит до максимума первой. Наведи на иконку способности — описание, перезарядка и длительность. Блок «Что качать дальше» ведёт по шагам раскачки: «Вперёд» — следующая покупка (открытие способности или улучшение), нужный ромб или иконка сразу подсвечиваются в колонках, а по полоске шагов можно прыгнуть в любой момент.</p></details>
@@ -236,6 +234,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=18" defer></script>
+<script src="app.js?v=19" defer></script>
 </body>
 </html>

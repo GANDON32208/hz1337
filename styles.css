@@ -132,8 +132,6 @@
   .hero-grain{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.6;
     background-image:radial-gradient(125% 95% at 50% 42%,transparent 52%,rgba(0,0,0,.42) 100%),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
     background-size:auto,160px 160px;mix-blend-mode:soft-light}
-  .hero-share{position:absolute;top:12px;right:12px;z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(10,14,20,.5);backdrop-filter:blur(8px);color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s,transform .2s}
-  .hero-share:hover{background:var(--hero-accent,#e8400d);border-color:transparent;transform:scale(1.06)}
   .hwr{margin-top:8px;font-family:var(--font-head);font-size:13.5px;font-weight:800;display:inline-block;background:rgba(255,255,255,.16);padding:3px 12px;border-radius:999px}
   .hwr.good{color:#8ce8a8} .hwr.bad{color:#ff9d8a} .hwr.mid{color:#fff}
   .hwr-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -592,7 +590,6 @@
   .hero-tag .ht-type{display:inline-flex;align-items:center;gap:7px}
   .hero-tag .ht-type::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--hero-accent,#e8400d);box-shadow:0 0 10px var(--hero-accent,#e8400d)}
   .hero-tag .ht-dots{font-size:10px;letter-spacing:.08em;color:#ffd76a;font-weight:700}
-  .hero-share{top:14px;right:14px;width:40px;height:40px}
   .hero-overlay{padding:22px 24px 20px;z-index:4;
     background:linear-gradient(180deg,rgba(4,7,11,0) 40%,rgba(4,7,11,.58) 68%,rgba(4,7,11,.92) 100%)}
   .hero-overlay img.nameimg{height:80px;max-width:76%;filter:drop-shadow(0 6px 18px rgba(0,0,0,.65))}
@@ -726,7 +723,6 @@
     .hero-sub b{font-size:13.5px}
     .hero-overlay .hwr{font-size:12.5px;padding:4px 11px 4px 9px}
     .hero-tag{top:10px;left:10px;font-size:10.5px;padding:5px 10px}
-    .hero-share{top:10px;right:10px;width:36px;height:36px;font-size:15px}
     .rcb{min-width:46px}
     .rank-chart{gap:2px;padding:6px 0 0}
     .stage-rail{padding:8px 8px}
