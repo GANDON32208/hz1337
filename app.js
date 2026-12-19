@@ -1906,6 +1906,7 @@ function openModal(id,focusEl){
 function closeModal(id){
   const m=document.getElementById(id);
   if(!m||m.hidden)return;
+  if(id==='itemsModal'&&typeof closeImHeroMenu==='function')closeImHeroMenu();
   m.hidden=true;
   if(!anyModalOpen()){
     document.body.classList.remove('modal-open');
@@ -2245,8 +2246,7 @@ function syncImMode(){
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
   });
-  const sel=document.getElementById('imHero');
-  if(sel&&sel.options.length>1)sel.value=h?String(h.id):'';
+  syncImHeroPick();
   const note=document.getElementById('imNote');
   const rowsNow=imRows();
   if(note&&(rowsNow.length||popData)){
@@ -2507,22 +2507,63 @@ function exitImFull(){
   card.classList.remove('full');
   btn.setAttribute('aria-pressed','false');btn.title='Во весь экран';btn.setAttribute('aria-label','Развернуть на весь экран');
 }
+const IM_ALL_ICON='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="4" cy="4" r="1.8"/><circle cx="10" cy="4" r="1.8"/><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/></svg>';
+function imHeroIcon(h){
+  // круг с мини-иконкой героя; фон подкрашен акцентным цветом героя
+  return `<span class="im-hico${h?'':' all'}"${h?' style="--hc:'+escapeHtml(h.accent||'#8b96a4')+'"':''}>${h?(h.small?`<img src="${escapeHtml(h.small)}" alt="">`:''):IM_ALL_ICON}</span>`;
+}
 function fillImHeroes(){
-  const sel=document.getElementById('imHero');
-  if(!sel||sel.options.length>1)return;
-  sel.innerHTML='<option value="">Все герои</option>'+HEROES.map(h=>`<option value="${h.id}">${escapeHtml(h.name)}</option>`).join('');
-  sel.value=popHero!=null?String(popHero):'';
+  const menu=document.getElementById('imHeroMenu');
+  if(!menu||menu.children.length)return;
+  menu.innerHTML=`<button type="button" class="im-hopt" role="option" aria-selected="false" data-id="">${imHeroIcon(null)}<span class="im-hn">Все герои</span></button>`+
+    HEROES.map(h=>`<button type="button" class="im-hopt" role="option" aria-selected="false" data-id="${h.id}" title="${escapeHtml(h.ru?h.name+' · '+h.ru:h.name)}">${imHeroIcon(h)}<span class="im-hn">${escapeHtml(h.name)}</span></button>`).join('');
+}
+function syncImHeroPick(){
+  const h=popHeroObj(popHero);
+  const btn=document.getElementById('imHeroBtn');
+  if(!btn)return;
+  const lbl=document.getElementById('imHeroLbl');
+  if(lbl)lbl.textContent=h?h.name:'Все герои';
+  const ico=document.getElementById('imHeroIco');
+  if(ico){const par=ico.parentNode;ico.outerHTML=imHeroIcon(h);const n=par?par.querySelector('.im-hico'):null;if(n)n.id='imHeroIco'}
+  btn.title=h?'Герой: '+h.name:'Герой: все герои';
+  const menu=document.getElementById('imHeroMenu');
+  if(menu)[...menu.querySelectorAll('.im-hopt')].forEach(o=>{
+    const on=(o.dataset.id||'')===(h?String(h.id):'');
+    o.classList.toggle('on',on);o.setAttribute('aria-selected',on?'true':'false');
+  });
+}
+function imHeroMenuOpen(){const m=document.getElementById('imHeroMenu');return !!(m&&!m.hidden)}
+function openImHeroMenu(){
+  fillImHeroes();
+  const m=document.getElementById('imHeroMenu'),b=document.getElementById('imHeroBtn');
+  if(!m||!b)return;
+  syncImHeroPick();
+  m.hidden=false;b.setAttribute('aria-expanded','true');
+  const on=m.querySelector('.im-hopt.on');
+  if(on){try{on.scrollIntoView({block:'nearest'})}catch(e){};try{on.focus({preventScroll:true})}catch(e){}}
+}
+function closeImHeroMenu(refocus){
+  const m=document.getElementById('imHeroMenu'),b=document.getElementById('imHeroBtn');
+  if(!m||m.hidden)return;
+  m.hidden=true;if(b)b.setAttribute('aria-expanded','false');
+  if(refocus&&b){try{b.focus({preventScroll:true})}catch(e){}}
 }
 function setPopHero(id){
   id=id==null||id===''?null:+id;
-  if(popHero===id)return;
+  closeImHeroMenu();
+  if(popHero===id){syncImHeroPick();return}
   popHero=id;popPinned=null;popHover=null;hideImTip();
+  syncImHeroPick();
   const pop=document.getElementById('imPop');if(pop)pop.hidden=true;
   renderPopItems(false);
 }
+
 function openItemsModal(){
   if(!document.getElementById('allHeroesModal').hidden)closeModal('allHeroesModal');
   fillImHeroes();
+  syncImHeroPick();
+  closeImHeroMenu();
   exitImFull();
   openModal('itemsModal',document.getElementById('imClose'));
   renderPopItems(false);
@@ -2622,7 +2663,11 @@ addEventListener('scroll',()=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!document.getElementById('allHeroesModal').hidden){e.preventDefault();closeModal('allHeroesModal');return}
-    if(!document.getElementById('itemsModal').hidden){e.preventDefault();closeModal('itemsModal');return}
+    if(!document.getElementById('itemsModal').hidden){
+      e.preventDefault();
+      if(imHeroMenuOpen()){closeImHeroMenu(true);return}
+      closeModal('itemsModal');return;
+    }
     const ri=document.getElementById('rankInfo');if(ri&&ri.open)ri.open=false;
     closeBpicker();
     return;
@@ -2744,7 +2789,28 @@ function initUI(){
   document.getElementById('imCard').addEventListener('keydown',e=>trapFocus(e,e.currentTarget));
   document.getElementById('imFull').onclick=toggleImFull;
   document.getElementById('imMode').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setPopMode(b.dataset.mode)});
-  document.getElementById('imHero').addEventListener('change',e=>setPopHero(e.target.value?+e.target.value:null));
+  document.getElementById('imHeroBtn').onclick=e=>{
+    e.stopPropagation();
+    if(imHeroMenuOpen())closeImHeroMenu();else openImHeroMenu();
+  };
+  document.getElementById('imHeroMenu').addEventListener('click',e=>{
+    const o=e.target.closest&&e.target.closest('.im-hopt');if(!o)return;
+    e.stopPropagation();
+    setPopHero(o.dataset.id||null);
+  });
+  document.getElementById('imHeroMenu').addEventListener('keydown',e=>{
+    const opts=[...e.currentTarget.querySelectorAll('.im-hopt')];
+    if(!opts.length)return;
+    const i=opts.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      const to=((i<0?(e.key==='ArrowDown'?-1:0):i)+(e.key==='ArrowDown'?1:-1)+opts.length)%opts.length;
+      opts[to].focus();
+    }else if(e.key==='Home'||e.key==='End'){
+      e.preventDefault();const to=e.key==='Home'?0:opts.length-1;opts[to].focus();
+    }
+  });
+
   document.getElementById('imPop').addEventListener('mouseover',e=>{
     const c=e.target.closest&&e.target.closest('.im-pchip');if(!c)return;
     const id=+c.dataset.id;
@@ -2797,6 +2863,7 @@ function initUI(){
   document.addEventListener('click',e=>{
     const pk=document.getElementById('bpicker');
     if(pk&&!pk.hidden&&!e.target.closest('#bpicker')&&!e.target.closest('#bpickBtn'))closeBpicker();
+    if(typeof imHeroMenuOpen==='function'&&imHeroMenuOpen()&&!e.target.closest('#imHeroPick'))closeImHeroMenu();
     const ri=document.getElementById('rankInfo');
     if(ri&&ri.open&&!e.target.closest('#rankInfo'))ri.open=false;
   });

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 <div class="page-bg" id="pageBg"><img id="pageBgImg" alt=""></div>
@@ -201,7 +201,14 @@
         <div class="im-sub" id="imSub">Вклад в победу и среднее время покупки</div>
       </div>
       <div class="im-tools">
-        <select class="im-hero" id="imHero" aria-label="Герой: чьи предметы показать" title="Герой: чьи предметы показать"><option value="">Все герои</option></select>
+        <div class="im-hpick" id="imHeroPick">
+          <button type="button" class="im-hbtn" id="imHeroBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="imHeroMenu" aria-label="Герой: чьи предметы показать" title="Герой: все герои">
+            <span class="im-hico all" id="imHeroIco" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="4" cy="4" r="1.8"/><circle cx="10" cy="4" r="1.8"/><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/></svg></span>
+            <span class="im-hlbl" id="imHeroLbl">Все герои</span>
+            <svg class="im-hchev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="im-hmenu" id="imHeroMenu" role="listbox" aria-label="Герой" hidden></div>
+        </div>
         <div class="im-toggle" id="imMode" role="group" aria-label="Ось X: время или души">
           <button type="button" data-mode="time" class="on" aria-pressed="true">Время</button>
           <button type="button" data-mode="souls" aria-pressed="false">Души</button>
@@ -236,6 +243,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20" defer></script>
+<script src="app.js?v=21" defer></script>
 </body>
 </html>

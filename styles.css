@@ -1113,9 +1113,27 @@
   .im-card:not(.full){overflow-y:auto;overflow-x:hidden}
   .im-card:not(.full) .im-chart-wrap,.im-card:not(.full) .im-scroll{flex:0 0 auto}
   .im-card.full{overflow:hidden}
-  .im-hero{font-family:inherit;font-weight:600;font-size:12px;height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;outline:none;max-width:170px;min-width:132px;transition:border-color .18s,box-shadow .18s}
-  .im-hero:hover{border-color:var(--ink2)}
-  .im-hero:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+  /* выбор героя: кнопка + список с мини-иконками (как в игровом пикере) */
+  .im-hpick{position:relative;flex:0 1 auto;min-width:0}
+  .im-hbtn{font-family:inherit;font-weight:600;font-size:12px;height:40px;padding:0 10px 0 6px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;outline:none;display:inline-flex;align-items:center;gap:8px;max-width:200px;min-width:132px;transition:border-color .18s,box-shadow .18s,background .18s;-webkit-tap-highlight-color:transparent}
+  .im-hbtn:hover{border-color:var(--ink2)}
+  .im-hbtn:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+  .im-hbtn[aria-expanded="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--soft))}
+  .im-hlbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;text-align:left}
+  .im-hchev{flex:0 0 auto;opacity:.65;transition:transform .18s}
+  .im-hbtn[aria-expanded="true"] .im-hchev{transform:rotate(180deg)}
+  .im-hico{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--hc,#8b96a4) 46%,#1a212b),#0c1118 80%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+  .im-hico img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  .im-hico.all{background:var(--card);border:1px solid var(--line);color:var(--muted)}
+  .im-hico.all svg{fill:currentColor}
+  .im-hmenu{position:absolute;z-index:40;top:calc(100% + 6px);right:0;width:272px;max-width:min(272px,calc(100vw - 32px));max-height:min(348px,calc(100vh - 150px));overflow-y:auto;overscroll-behavior:contain;padding:5px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 24px 54px -16px rgba(0,0,0,.72);display:flex;flex-direction:column;gap:1px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;animation:imMenuIn .14s ease-out both}
+  .im-hmenu[hidden]{display:none}
+  @keyframes imMenuIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .im-hopt{display:flex;align-items:center;gap:9px;width:100%;padding:5px 9px 5px 6px;border:none;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;text-align:left;cursor:pointer;min-height:36px;flex:0 0 auto;-webkit-tap-highlight-color:transparent;transition:background .14s}
+  .im-hopt:hover,.im-hopt:focus-visible{background:var(--soft);outline:none}
+  .im-hopt.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .im-hopt.on .im-hn{font-weight:700}
+  .im-hn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .im-pop{display:flex;flex-direction:column;gap:5px;margin-top:10px;flex:0 0 auto;min-width:0}
   .im-pop[hidden]{display:none}
   .im-pop-row{display:flex;align-items:center;gap:8px;min-width:0}
@@ -1141,7 +1159,11 @@
   html[data-theme="dark"] .im-item.pinned{box-shadow:0 0 0 2px var(--im-c),0 6px 16px var(--im-tile-shadow),0 0 12px -3px var(--im-c)}
   @media(max-width:760px){
     .im-tools{flex-wrap:nowrap;gap:6px}
-    .im-hero{flex:1 1 auto;min-width:0;max-width:none;width:auto;height:38px;font-size:12px;padding:0 6px}
+    .im-hpick{flex:1 1 auto;min-width:0}
+    .im-hmenu{right:auto;left:0}
+    .im-hbtn{width:100%;max-width:none;min-width:0;height:38px;padding:0 8px 0 5px;gap:7px}
+    .im-hico{width:25px;height:25px}
+    .im-hopt{min-height:40px}
     .im-toggle{flex:0 0 auto}
     .im-toggle button{padding:7px 9px;font-size:10.5px;letter-spacing:.05em}
     .im-pop{margin-top:8px;gap:4px}
@@ -1155,7 +1177,9 @@
   }
   @media(max-width:380px){
     .im-tools{flex-wrap:wrap}
-    .im-hero{flex:1 1 100%;order:-1;height:36px}
+    .im-hpick{flex:1 1 100%;order:-1}
+    .im-hbtn{height:36px}
+    .im-hmenu{left:0;right:0;width:auto;max-width:none}
     .im-icon-btn,.modal-x{width:38px;height:38px}
   }
   @media(prefers-reduced-motion:reduce){
