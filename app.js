@@ -2651,9 +2651,38 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
 (function(){
   const btn=document.getElementById('shareBtn');
   const loadImg=src=>new Promise(res=>{
+    if(!src)return res(null);
     const i=new Image();i.crossOrigin='anonymous';
     i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;
   });
+  const F=(w,s)=>w+' '+s+'px Oswald, "Segoe UI", sans-serif';
+  const COL={bg:'#0b1017',ink:'#e9eff6',muted:'#8b96a4',dim:'#6c7785',green:'#4ade80',
+    stage:{early:'#4ade80',mid:'#f4b740',late:'#c08bff',custom:'#94a3b8'},
+    slot:{weapon:'#e05c4a',vitality:'#5cb87a',spirit:'#a06ee0',other:'#c9c9c6'}};
+  function rr(ctx,x,y,w,h,r){ctx.beginPath();if(ctx.roundRect){ctx.roundRect(x,y,w,h,r);return}
+    ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+  function fit(ctx,text,maxW){
+    if(ctx.measureText(text).width<=maxW)return text;
+    let lo=0,hi=text.length;
+    while(lo<hi){const m=(lo+hi+1)>>1;if(ctx.measureText(text.slice(0,m)+'…').width<=maxW)lo=m;else hi=m-1}
+    return text.slice(0,Math.max(1,lo)).replace(/[\s.,;:]+$/,'')+'…';
+  }
+  function cover(ctx,img,x,y,w,h){
+    const s=Math.max(w/img.width,h/img.height),sw=w/s,sh=h/s,sx=(img.width-sw)/2,sy=(img.height-sh)/2;
+    ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+  }
+  function hexA(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
+  function heroWrText(){
+    const wrEl=document.getElementById('heroWr');
+    if(wrEl&&wrEl.style.display!=='none'&&wrEl.textContent.trim())return wrEl.textContent.trim();
+    const data=rankRowsCache.rows,heroId=currentHero;
+    if(data&&heroId){
+      let m=0,w=0;
+      for(const {rows} of data){const s=(rows||[]).find(x=>x.hero_id===heroId);if(s){m+=s.matches||0;w+=s.wins||0}}
+      if(m>0)return 'Винрейт '+Math.round(100*w/m)+'% · '+fmtMatches(m)+' матчей';
+    }
+    return '';
+  }
   btn.addEventListener('click',async()=>{
     if(!currentBuild||btn._busy)return;
     btn._busy=true;
@@ -2662,68 +2691,162 @@ init().catch(e=>showFatal('Не удалось загрузить данные: 
     clearTimeout(btn._ft);
     btn.textContent='Рисую…';
     try{
+      try{await document.fonts.ready}catch(e){}
       const b=currentBuild.hero_build;
       const h=HEROES.find(x=>x.id===b.hero_id);
-      const W=1200,H=675;
+      const accent=h.accent||'#e8400d';
+      // все предметы билда, сгруппированные по стадиям/категориям (в порядке билда)
+      const groups=[...document.querySelectorAll('#itemList .igroup')].map(g=>({
+        stage:g.dataset.stage||'custom',
+        num:((g.querySelector('.stage-ico')||{}).textContent||'').trim(),
+        title:((g.querySelector('.stage-name')||{}).textContent||'').trim(),
+        sub:((g.querySelector('.cat-orig')||{}).textContent||'').trim(),
+        sum:((g.querySelector('.cat-sum')||{}).textContent||'').trim(),
+        items:[...g.querySelectorAll('.item')].map(row=>{
+          const bar=row.querySelector('.bar');
+          return {name:((row.querySelector('.n')||{}).textContent||'').trim(),
+            price:((row.querySelector('.p')||{}).textContent||'').trim(),
+            src:(row.querySelector('img')||{}).src||'',
+            slot:((bar?bar.className.split(' ')[1]:'')||'other')};
+        }).filter(x=>x.name)
+      })).filter(g=>g.items.length);
+      if(!groups.length)throw new Error('в билде нет предметов');
+
+      // ---- геометрия: фиксированная ширина 1200, высота под все предметы ----
+      const W=1200,PAD=48,FOOT=54,HDR=296;
+      const COLS=3,COL_GAP=22,CELL=43,STAGE_HEAD=34,STAGE_GAP=14;
+      const contentW=W-PAD*2;
+      const colW=(contentW-COL_GAP*(COLS-1))/COLS;
+      let y=HDR;
+      const starts=[];
+      for(const g of groups){
+        starts.push(y);
+        y+=STAGE_HEAD+Math.ceil(g.items.length/COLS)*CELL+STAGE_GAP;
+      }
+      const H=Math.max(675,Math.round(y+FOOT-8));
       const cv=document.createElement('canvas');cv.width=W;cv.height=H;
       const ctx=cv.getContext('2d');
-      ctx.fillStyle='#0d1117';ctx.fillRect(0,0,W,H);
-      // фоновый арт + портрет справа
-      const cardArt=await loadImg(h.img||'');
-      if(cardArt){
-        const ph=H,pw=ph*cardArt.width/cardArt.height;
-        ctx.drawImage(cardArt,W-pw,0,pw,H);
-        const g=ctx.createLinearGradient(W-pw,0,W-pw*0.62,0);
-        g.addColorStop(0,'rgba(13,17,23,0)');g.addColorStop(1,'rgba(13,17,23,1)');
-        ctx.fillStyle=g;ctx.fillRect(W-pw,0,pw*0.62,H);
+      ctx.textBaseline='alphabetic';
+
+      // ---- фон ----
+      ctx.fillStyle=COL.bg;ctx.fillRect(0,0,W,H);
+      let rg=ctx.createRadialGradient(W*0.86,H*0.1,0,W*0.86,H*0.1,640);
+      rg.addColorStop(0,hexA(accent,0.24));rg.addColorStop(1,hexA(accent,0));
+      ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
+      rg=ctx.createRadialGradient(W*0.06,H*0.96,0,W*0.06,H*0.96,560);
+      rg.addColorStop(0,'rgba(88,140,255,.10)');rg.addColorStop(1,'rgba(88,140,255,0)');
+      ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
+
+      const [portrait,bgArt]=await Promise.all([loadImg(h.img||''),loadImg(h.bg||'')]);
+
+      // ---- шапка: панель с артом героя справа (портрет вписан, без растяжений) ----
+      const pw=340,ph=216,px=W-PAD-pw,py=34;
+      ctx.save();rr(ctx,px,py,pw,ph,18);ctx.clip();
+      ctx.fillStyle='#101823';ctx.fillRect(px,py,pw,ph);
+      if(bgArt){
+        ctx.globalAlpha=0.92;cover(ctx,bgArt,px,py,pw,ph);ctx.globalAlpha=1;
+        let g=ctx.createLinearGradient(px,py,px+pw,py);
+        g.addColorStop(0,'rgba(11,16,23,.86)');g.addColorStop(.42,'rgba(11,16,23,.14)');g.addColorStop(1,'rgba(11,16,23,0)');
+        ctx.fillStyle=g;ctx.fillRect(px,py,pw,ph);
+        g=ctx.createLinearGradient(0,py+ph*0.55,0,py+ph);
+        g.addColorStop(0,'rgba(11,16,23,0)');g.addColorStop(1,'rgba(11,16,23,.72)');
+        ctx.fillStyle=g;ctx.fillRect(px,py,pw,ph);
       }
-      const bg=await loadImg(h.bg||'');
-      if(bg){ctx.globalAlpha=0.22;ctx.drawImage(bg,0,0,W,H);ctx.globalAlpha=1}
-      const g2=ctx.createLinearGradient(0,0,W*0.62,0);
-      g2.addColorStop(0,'rgba(13,17,23,.94)');g2.addColorStop(1,'rgba(13,17,23,0)');
-      ctx.fillStyle=g2;ctx.fillRect(0,0,W*0.62,H);
-      // заголовок
-      ctx.fillStyle='#e6edf3';
-      ctx.font='600 62px Oswald, sans-serif';
-      ctx.fillText(h.name.toUpperCase(),48,118);
-      ctx.font='400 21px Oswald, sans-serif';
-      ctx.fillStyle='#8b949e';
-      let role=(h.ru?h.ru+' · ':'')+(h.role||'');
-      if(ctx.measureText(role).width>470)role=role.slice(0,Math.max(10,Math.floor(role.length*470/ctx.measureText(role).width)))+'…';
-      ctx.fillText(role,48,158);
-      // винрейт
-      const wrEl=document.getElementById('heroWr');
-      const wr=(wrEl&&wrEl.style.display!=='none'?wrEl.textContent:'')||'';
+      if(portrait){
+        const ih=ph+16,iw=ih*portrait.width/portrait.height;
+        ctx.drawImage(portrait,px+pw-iw-8,py+ph-ih+2,iw,ih);
+      }
+      ctx.restore();
+      rr(ctx,px+.5,py+.5,pw-1,ph-1,18);ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=1;ctx.stroke();
+
+      // ---- текст шапки ----
+      const textW=px-24-PAD;
+      ctx.textAlign='left';
+      ctx.fillStyle=COL.ink;ctx.font=F(600,54);
+      ctx.fillText(fit(ctx,h.name.toUpperCase(),textW),PAD,102);
+      ctx.fillStyle=COL.muted;ctx.font=F(400,20);
+      const role=(h.ru?h.ru+' · ':'')+(h.role||'');
+      ctx.fillText(fit(ctx,role,textW),PAD,140);
+      const wr=heroWrText();
       if(wr){
-        ctx.font='600 30px Oswald, sans-serif';
-        ctx.fillStyle='#3fb950';
-        ctx.fillText(wr.length>46?wr.slice(0,46)+'…':wr,48,214);
+        ctx.fillStyle=COL.green;ctx.font=F(600,28);
+        ctx.fillText(fit(ctx,wr,textW),PAD,188);
       }
-      // билд
-      ctx.font='500 20px Oswald, sans-serif';
-      ctx.fillStyle='#6b7683';
-      ctx.fillText('БИЛД: '+(b.name.length>48?b.name.slice(0,48)+'…':b.name),48,262);
-      // предметы: две колонки по 5 строк, чтобы всё влезло в карточку
-      const rows=[...document.querySelectorAll('.item')].slice(0,10);
-      const colX=[48,424];
-      for(let i=0;i<rows.length;i++){
-        const row=rows[i];
-        const cx=colX[i<5?0:1], y=322+(i%5)*62;
-        const src=row.querySelector('img').src;
-        const im=await loadImg(src);
-        if(im){ctx.drawImage(im,cx,y-27,40,40)}
-        ctx.fillStyle='#e6edf3';
-        ctx.font='600 20px Oswald, sans-serif';
-        let nm=row.querySelector('.n').textContent;
-        if(ctx.measureText(nm).width>280)nm=nm.slice(0,Math.max(6,Math.floor(nm.length*280/ctx.measureText(nm).width)))+'…';
-        ctx.fillText(nm,cx+52,y);
-        const p=row.querySelector('.p').textContent;
-        if(p){ctx.font='400 16px Oswald, sans-serif';ctx.fillStyle='#8b949e';ctx.fillText(p,cx+52,y+22)}
-      }
-      // футер
-      ctx.font='500 20px Oswald, sans-serif';
-      ctx.fillStyle='#6b7683';
-      ctx.fillText('hz1337 · gandon32208.github.io/hz1337',48,H-34);
+      ctx.fillStyle='#7d8896';ctx.font=F(500,19);
+      ctx.fillText(fit(ctx,'БИЛД: '+b.name,textW),PAD,wr?232:196);
+      // акцентная черта + разделитель
+      rr(ctx,PAD,258,52,3,1.5);ctx.fillStyle=accent;ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.09)';ctx.fillRect(PAD,274,W-PAD*2,1);
+
+      // ---- предметы: стадии билда, все предметы, 3 колонки ----
+      const cacheImg=new Map();
+      const getImg=src=>{if(!cacheImg.has(src))cacheImg.set(src,loadImg(src));return cacheImg.get(src)};
+      const allImgs=await Promise.all(groups.flatMap(g=>g.items.map(it=>getImg(it.src))));
+      let k=0;
+      groups.forEach((g,gi)=>{
+        const gy=starts[gi];
+        const sc=COL.stage[g.stage]||COL.stage.custom;
+        // бейдж стадии
+        if(g.stage==='custom'){
+          ctx.fillStyle=hexA(sc,0.16);rr(ctx,PAD,gy,26,26,8);ctx.fill();
+          ctx.strokeStyle=hexA(sc,0.45);ctx.lineWidth=1;rr(ctx,PAD+.5,gy+.5,25,25,8);ctx.stroke();
+          ctx.fillStyle=sc;ctx.font=F(700,14);ctx.textAlign='center';
+          ctx.fillText(g.num||'✦',PAD+13,gy+18.5);
+        }else{
+          ctx.fillStyle=sc;rr(ctx,PAD,gy,26,26,8);ctx.fill();
+          ctx.fillStyle='#0b1017';ctx.font=F(700,15);ctx.textAlign='center';
+          ctx.fillText(g.num||'•',PAD+13,gy+19);
+        }
+        ctx.textAlign='left';
+        // название стадии + подпись
+        ctx.fillStyle=COL.ink;ctx.font=F(600,17);
+        const title=(g.title||'').toUpperCase();
+        ctx.fillText(title,PAD+38,gy+19.5);
+        const tw=ctx.measureText(title).width;
+        if(g.sub){
+          ctx.fillStyle=COL.dim;ctx.font=F(400,14.5);
+          ctx.fillText(fit(ctx,g.sub,220),PAD+38+tw+10,gy+19.5);
+        }
+        if(g.sum){
+          ctx.fillStyle=sc;ctx.font=F(700,17);ctx.textAlign='right';
+          ctx.fillText(g.sum,W-PAD,gy+19.5);
+          ctx.textAlign='left';
+        }
+        // тонкая линия под заголовком стадии
+        ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(PAD,gy+STAGE_HEAD-8,W-PAD*2,1);
+
+        // предметы
+        const baseY=gy+STAGE_HEAD;
+        g.items.forEach((it,ii)=>{
+          const r=Math.floor(ii/COLS),c=ii%COLS;
+          const cx=PAD+c*(colW+COL_GAP),cy=baseY+r*CELL;
+          // цветная полоска слота
+          ctx.fillStyle=COL.slot[it.slot]||COL.slot.other;
+          rr(ctx,cx,cy+6,3,CELL-15,1.5);ctx.fill();
+          const ix=cx+11,iy=cy+Math.round((CELL-36)/2)+1,s=36;
+          // иконка предмета
+          ctx.save();rr(ctx,ix,iy,s,s,9);ctx.clip();
+          ctx.fillStyle='#0e141c';ctx.fillRect(ix,iy,s,s);
+          const im=allImgs[k++];
+          if(im){cover(ctx,im,ix,iy,s,s)}
+          ctx.restore();
+          rr(ctx,ix+.5,iy+.5,s-1,s-1,9);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.stroke();
+          // название и цена
+          const tx=ix+s+11;
+          ctx.fillStyle=COL.ink;ctx.font=F(600,18.5);
+          ctx.fillText(fit(ctx,it.name,colW-s-24),tx,iy+15);
+          if(it.price){
+            ctx.fillStyle=COL.muted;ctx.font=F(400,13.5);
+            ctx.fillText(it.price,tx,iy+32);
+          }
+        });
+      });
+
+      // ---- футер ----
+      ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(PAD,H-FOOT+6,W-PAD*2,1);
+      ctx.fillStyle=COL.dim;ctx.font=F(500,18);
+      ctx.fillText('hz1337 · gandon32208.github.io/hz1337',PAD,H-22);
+
       const fname='build-'+h.name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi,'-')+'.png';
       const blob=await new Promise(r=>{try{cv.toBlob(r,'image/png')}catch(e){r(null)}});
       const file=blob?new File([blob],fname,{type:'image/png'}):null;
