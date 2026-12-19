@@ -916,7 +916,10 @@ function moveSel(row,instant){
   const jump=instant||!hl.classList.contains('on');
   if(jump)hl.style.transition='none';
   hl.style.height=row.offsetHeight+'px';
-  hl.style.transform=`translateY(${row.offsetTop}px)`;
+  // offsetTop строки считается от .igroup, а не от #itemList — суммируем смещения до списка
+  let top=0;
+  for(let el=row;el&&el!==list;el=el.offsetParent)top+=el.offsetTop+(el.offsetParent?el.offsetParent.clientTop:0);
+  hl.style.transform=`translateY(${top}px)`;
   hl.classList.add('on');
   if(jump){void hl.offsetWidth;hl.style.transition=''}
 }
